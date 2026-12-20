@@ -1,0 +1,12 @@
+services:
+  chill-1-truc:
+    build: .
+    container_name: chill-1-truc
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      - ADMIN_USER=${ADMIN_USER:-admin}
+      - ADMIN_PASS=${ADMIN_PASS:-change_me_now}
+    volumes:
+      - ./backend/storage:/app/backend/storage

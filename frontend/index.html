@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chill 1 Trúc — Phòng dựng video nhạc chill</title>
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Top Studio Header -->
+    <header class="studio-bar">
+      <div class="brand-block">
+        <img src="/static/favicon.png" alt="Logo Chill 1 Trúc" class="brand-logo" width="30" height="30" />
+        <span class="brand-name">Chill 1 Trúc</span>
+        <span class="brand-sub">Phòng dựng video YouTube &amp; TikTok</span>
+      </div>
+
+      <div class="format-switcher" role="group" aria-label="Định dạng khung hình">
+        <button type="button" class="seg-btn is-active" data-format="youtube_16_9">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="3.5" width="13" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>
+          YouTube 16:9
+        </button>
+        <button type="button" class="seg-btn" data-format="tiktok_9_16">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="4" y="1.5" width="8" height="13" rx="1.5" stroke="currentColor" stroke-width="1.3"/></svg>
+          TikTok 9:16
+        </button>
+      </div>
+
+      <div class="bar-actions">
+        <select id="resolutionSelect" class="compact-select" aria-label="Độ phân giải">
+          <option value="1080p">Full HD 1080p</option>
+          <option value="720p">HD 720p</option>
+        </select>
+        <span id="encoderBadge" class="encoder-pill" title="Bộ mã hóa video">Đang kiểm tra GPU</span>
+        <button type="button" id="exportBtn" class="btn-primary">
+          Xuất video MP4
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 2-Pane Workstation -->
+    <main class="studio-workspace">
+      <!-- LEFT CONSOLE: Admin Controls -->
+      <aside class="control-console" aria-label="Bảng điều khiển dựng video">
+        <!-- Section: Background Media -->
+        <section class="console-section">
+          <div class="section-head">
+            <h2>Nền hình ảnh hoặc clip lặp</h2>
+            <span id="bgStatusTag" class="status-note">Chưa tải nền</span>
+          </div>
+
+          <label id="bgDropzone" class="upload-dropzone" for="bgFileInput">
+            <input id="bgFileInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" hidden />
+            <div class="dropzone-inner">
+              <div class="dropzone-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <polyline points="21 15 16 10 5 21"/>
+                </svg>
+              </div>
+              <div class="dropzone-copy">
+                <strong id="bgDropTitle">Chọn ảnh chill hoặc clip ngắn để lặp</strong>
+                <span id="bgDropHint">Hỗ trợ JPG, PNG, WebP hoặc MP4, WebM, MOV</span>
+              </div>
+            </div>
+          </label>
+        </section>
+
+        <!-- Section: Video Effects -->
+        <section class="console-section">
+          <div class="section-head">
+            <h2>Hiệu ứng hình ảnh</h2>
+            <span id="effectIntensityVal" class="status-note">45%</span>
+          </div>
+
+          <div id="effectGrid" class="effect-grid" role="radiogroup" aria-label="Chọn hiệu ứng video">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="slider-row">
+            <label for="effectIntensity">Cường độ hiệu ứng</label>
+            <input id="effectIntensity" type="range" min="0" max="100" value="45" />
+          </div>
+
+          <div class="slider-row slider-row--sub">
+            <label for="bgBlurSlider">Làm mờ nền (Blur)</label>
+            <input id="bgBlurSlider" type="range" min="0" max="24" step="0.5" value="0" />
+            <span id="bgBlurVal" class="mono-val">0</span>
+          </div>
+
+          <div class="slider-row slider-row--sub">
+            <label for="bgDimSlider">Làm tối nền (Dim)</label>
+            <input id="bgDimSlider" type="range" min="0" max="80" step="1" value="0" />
+            <span id="bgDimVal" class="mono-val">0%</span>
+          </div>
+        </section>
+
+        <!-- Section: Lyrics -->
+        <section class="console-section">
+          <div class="section-head">
+            <h2>Lời bài hát (Lyrics)</h2>
+            <label class="switch">
+              <input id="lyricsToggle" type="checkbox" />
+              <span class="switch-track"></span>
+              <span class="switch-text">Hiển thị</span>
+            </label>
+          </div>
+
+          <div id="lyricsControls" class="collapsible-body is-collapsed">
+            <div class="lyrics-mode-row">
+              <span class="field-hint">Áp dụng cho:</span>
+              <div class="mini-tabs" role="group">
+                <button type="button" class="mini-tab is-active" data-lyrics-scope="track">Bài đang chọn</button>
+                <button type="button" class="mini-tab" data-lyrics-scope="global">Chung toàn video</button>
+              </div>
+            </div>
+            <textarea
+              id="lyricsTextarea"
+              class="lyrics-input"
+              rows="4"
+              placeholder="Dán lời bài hát vào đây...&#10;Hỗ trợ cả lời thường hoặc mốc thời gian dạng [00:12] Dòng lời đầu tiên"
+            ></textarea>
+            <p class="inline-tip">Kéo thả trực tiếp khối lời bài hát ngay trên khung xem thử bên phải.</p>
+          </div>
+        </section>
+
+        <!-- Section: Playlist (2-Column Table: Tên nhạc | File nhạc) -->
+        <section class="console-section console-section--tracks">
+          <div class="section-head">
+            <h2>Danh sách nhạc</h2>
+            <div class="track-head-actions">
+              <span id="playlistSummary" class="status-note">0 bài</span>
+              <label class="btn-ghost btn-sm" for="bulkAudioInput">
+                Thêm nhiều file
+                <input id="bulkAudioInput" type="file" accept="audio/*" multiple hidden />
+              </label>
+              <button type="button" id="addRowBtn" class="btn-ghost btn-sm">Thêm dòng</button>
+            </div>
+          </div>
+
+          <div class="yt-import-bar">
+            <input
+              id="ytUrlInput"
+              type="text"
+              class="text-input yt-url-input"
+              placeholder="Tìm tên bài hát hoặc dán link YouTube..."
+            />
+            <button type="button" id="ytSearchBtn" class="btn-ghost btn-sm yt-import-btn">Tìm</button>
+            <button type="button" id="ytImportBtn" class="btn-primary btn-sm yt-import-btn">Tải YT</button>
+          </div>
+
+          <div id="ytSearchPanel" class="yt-search-panel hidden">
+            <div class="yt-search-head">
+              <span id="ytSearchStatus" class="status-note">Kết quả tìm kiếm YouTube</span>
+              <button type="button" id="ytCloseSearchBtn" class="op-btn" title="Đóng khung tìm kiếm">×</button>
+            </div>
+            <div id="ytSearchResults" class="yt-search-results"></div>
+          </div>
+
+          <div class="tracks-table-wrap">
+            <table class="tracks-table">
+              <thead>
+                <tr>
+                  <th class="col-idx">#</th>
+                  <th class="col-title">Tên nhạc hiển thị</th>
+                  <th class="col-file">Tệp âm thanh</th>
+                  <th class="col-ops" aria-label="Thao tác"></th>
+                </tr>
+              </thead>
+              <tbody id="tracksTbody">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Audio & Tracklist Options -->
+          <div class="audio-options-grid">
+            <div class="option-cell">
+              <label for="crossfadeSelect">Chuyển bài (Crossfade)</label>
+              <select id="crossfadeSelect" class="compact-select">
+                <option value="0">Tắt (nối sát)</option>
+                <option value="2">Mượt 2 giây</option>
+                <option value="3">Mượt 3 giây</option>
+              </select>
+            </div>
+            <div class="option-cell">
+              <label for="audioEffectSelect">Hiệu ứng âm thanh</label>
+              <select id="audioEffectSelect" class="compact-select">
+                <option value="none">Nguyên bản</option>
+                <option value="lofi_muffled">Lo-fi Mờ ấm (Lowpass)</option>
+                <option value="chill_reverb">Vọng nhẹ (Chill Echo)</option>
+                <option value="slowed_chill">Slowed + Vọng (0.9x)</option>
+                <option value="fade_edges">Mờ đầu/cuối bài (2s)</option>
+              </select>
+            </div>
+            <div class="option-cell">
+              <label for="videoFadeSelect">Mờ đầu/cuối video (Fade)</label>
+              <select id="videoFadeSelect" class="compact-select">
+                <option value="0">Tắt</option>
+                <option value="1">Mượt 1 giây</option>
+                <option value="2" selected>Mượt 2 giây</option>
+                <option value="3">Mượt 3 giây</option>
+                <option value="4">Mượt 4 giây</option>
+              </select>
+            </div>
+            <div class="option-cell">
+              <label for="outputNameInput">Tên file xuất</label>
+              <input id="outputNameInput" type="text" class="text-input" value="chill_1_truc_mix" placeholder="ten_video" />
+            </div>
+          </div>
+
+          <div class="toggle-strip">
+            <label class="check-inline">
+              <input id="normalizeAudioToggle" type="checkbox" checked />
+              <span>Chuẩn hóa âm lượng (Loudnorm)</span>
+            </label>
+            <label class="check-inline">
+              <input id="tracklistToggle" type="checkbox" checked />
+              <span>Hiện danh sách bài cuối khung</span>
+            </label>
+          </div>
+        </section>
+      </aside>
+
+      <!-- RIGHT LIVE STAGE: Interactive Drag & Drop Demo -->
+      <section class="preview-stage" aria-label="Màn hình xem thử và chỉnh vị trí trực tiếp">
+        <!-- Stage Top Bar: Quick Layer Selectors -->
+        <div class="stage-toolbar">
+          <div class="layer-pills" role="group" aria-label="Chọn thành phần để chỉnh">
+            <button type="button" class="layer-pill is-selected" data-select-layer="title">Tiêu đề bài</button>
+            <button type="button" class="layer-pill" data-select-layer="lyrics">Lyrics</button>
+            <button type="button" class="layer-pill" data-select-layer="tracklist">Danh sách bài</button>
+            <button type="button" class="layer-pill" data-select-layer="channelName">Tên kênh</button>
+            <button type="button" class="layer-pill" data-select-layer="logo">Logo PNG</button>
+          </div>
+          <div class="stage-meta">
+            <span id="stageDimLabel">1920 × 1080</span>
+            <button type="button" id="resetLayoutBtn" class="btn-link">Đặt lại bố cục</button>
+          </div>
+        </div>
+
+        <!-- Viewport Container -->
+        <div class="stage-viewport" id="stageViewport">
+          <div class="video-frame is-16-9" id="videoFrame">
+            <!-- Background Layer: Default ambient, uploaded image, or looping video -->
+            <div class="bg-media-layer" id="bgMediaLayer">
+              <div class="default-ambient-bg" id="defaultAmbientBg"></div>
+              <img id="previewBgImage" class="bg-media hidden" alt="Ảnh nền video" />
+              <video id="previewBgVideo" class="bg-media hidden" autoplay loop muted playsinline></video>
+            </div>
+
+            <!-- Visual FX Layer (Preview approximation of FFmpeg effects) -->
+            <div class="fx-layer" id="fxLayer" aria-hidden="true">
+              <div class="fx-grain"></div>
+              <div class="fx-scanlines"></div>
+              <div class="fx-vignette"></div>
+              <div class="fx-bottom-grad" id="fxBottomGrad"></div>
+              <div class="fx-camcorder" id="fxCamcorder">
+                <span class="cam-corner tl"></span>
+                <span class="cam-corner tr"></span>
+                <span class="cam-corner bl"></span>
+                <span class="cam-corner br"></span>
+                <span class="cam-rec"><i></i>REC</span>
+                <span class="cam-sp">SP &nbsp; PLAY</span>
+                <span class="cam-timer" id="camTimer">00:00:00</span>
+              </div>
+            </div>
+
+            <!-- Magnetic Center Snap Guides -->
+            <div class="snap-guide snap-x" id="snapGuideX"></div>
+            <div class="snap-guide snap-y" id="snapGuideY"></div>
+
+            <!-- Draggable Layer 1: Active Track Title -->
+            <div class="draggable-el is-selected" id="elTitle" data-layer="title" tabindex="0">
+              <span class="drag-tag">Tiêu đề bài</span>
+              <button type="button" class="el-close-btn" data-remove-layer="title" title="Ẩn Tiêu đề bài" aria-label="Ẩn Tiêu đề bài">×</button>
+              <div class="el-title-text" id="previewTitleText">Tìm Em Giữa Đêm Mưa</div>
+            </div>
+
+            <!-- Draggable Layer 2: Lyrics -->
+            <div class="draggable-el hidden" id="elLyrics" data-layer="lyrics" tabindex="0">
+              <span class="drag-tag">Lyrics</span>
+              <button type="button" class="el-close-btn" data-remove-layer="lyrics" title="Ẩn Lyrics" aria-label="Ẩn Lyrics">×</button>
+              <div class="el-lyrics-text" id="previewLyricsText">Gió đêm thổi nhẹ qua hiên trúc&#10;Giữ lại chút bình yên cuối ngày</div>
+            </div>
+
+            <!-- Draggable Layer 3: Tracklist -->
+            <div class="draggable-el" id="elTracklist" data-layer="tracklist" tabindex="0">
+              <span class="drag-tag">Danh sách bài</span>
+              <button type="button" class="el-close-btn" data-remove-layer="tracklist" title="Ẩn Danh sách bài" aria-label="Ẩn Danh sách bài">×</button>
+              <div class="el-tracklist-rows" id="previewTracklistRows"></div>
+            </div>
+
+            <!-- Draggable Layer 4: Channel Name Watermark -->
+            <div class="draggable-el hidden" id="elChannelName" data-layer="channelName" tabindex="0">
+              <span class="drag-tag">Tên kênh</span>
+              <button type="button" class="el-close-btn" data-remove-layer="channelName" title="Ẩn Tên kênh" aria-label="Ẩn Tên kênh">×</button>
+              <div class="el-channel-text" id="previewChannelText">@chill1truc</div>
+            </div>
+
+            <!-- Draggable Layer 5: PNG Logo Watermark -->
+            <div class="draggable-el hidden" id="elLogo" data-layer="logo" tabindex="0">
+              <span class="drag-tag">Logo PNG</span>
+              <button type="button" class="el-close-btn" data-remove-layer="logo" title="Gỡ Logo PNG" aria-label="Gỡ Logo PNG">×</button>
+              <img id="previewLogoImg" class="el-logo-img hidden" alt="Logo kênh" draggable="false" />
+              <div id="previewLogoPlaceholder" class="el-logo-placeholder">Tải Logo PNG</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Selected Attribute Inspector -->
+        <div class="inspector-dock" id="inspectorDock">
+          <div class="inspector-group">
+            <span class="inspector-label" id="inspectorTargetName">Tiêu đề bài</span>
+            <input type="text" id="attrChannelText" class="inspector-text-input hidden" placeholder="@tenkenh" />
+            <label id="attrLogoUploadWrap" class="btn-ghost btn-sm hidden" for="logoFileInput">
+              <span id="attrLogoUploadLabel">Chọn Logo PNG</span>
+              <input id="logoFileInput" type="file" accept="image/png,image/webp,image/jpeg" hidden />
+            </label>
+            <select id="attrFont" class="compact-select" aria-label="Font chữ"></select>
+          </div>
+
+          <div class="inspector-group">
+            <label class="inspector-sub" id="attrSizeLabel" for="attrSize">Cỡ chữ</label>
+            <input id="attrSize" type="range" min="16" max="150" value="96" class="mini-range" />
+            <span id="attrSizeVal" class="mono-val">96</span>
+          </div>
+
+          <div class="inspector-group" id="attrColorGroup">
+            <label class="inspector-sub" for="attrColor">Màu</label>
+            <input id="attrColor" type="color" value="#ffffff" class="color-swatch" />
+            <div class="quick-swatches">
+              <button type="button" class="swatch-dot" data-color="#FFFFFF" style="background:#FFFFFF" title="Trắng"></button>
+              <button type="button" class="swatch-dot" data-color="#F5EEDB" style="background:#F5EEDB" title="Kem trăng"></button>
+              <button type="button" class="swatch-dot" data-color="#F2CFA0" style="background:#F2CFA0" title="Vàng ấm"></button>
+              <button type="button" class="swatch-dot" data-color="#C9DEC0" style="background:#C9DEC0" title="Xanh trúc"></button>
+            </div>
+          </div>
+
+          <div class="inspector-group">
+            <label class="inspector-sub" for="attrOpacity">Độ rõ</label>
+            <input id="attrOpacity" type="range" min="20" max="100" value="100" class="mini-range mini-range--sm" />
+          </div>
+
+          <div class="inspector-group inspector-toggles">
+            <button type="button" id="attrLayerEnableBtn" class="chip-btn is-on hidden" title="Bật hoặc ẩn thành phần này">Hiện</button>
+            <button type="button" id="attrShadowBtn" class="chip-btn is-on" title="Đổ bóng chữ">Bóng</button>
+            <button type="button" id="attrAlignBtn" class="chip-btn hidden" title="Đổi căn lề">Căn giữa</button>
+            <button type="button" id="attrHighlightBtn" class="chip-btn hidden" title="Làm nổi bài đang phát">Nổi bài đang phát</button>
+            <button type="button" id="attrRemoveLogoBtn" class="chip-btn hidden" title="Xóa logo đã tải">Xóa logo</button>
+            <button type="button" id="attrCenterXBtn" class="chip-btn" title="Đưa về giữa ngang">Giữa X</button>
+          </div>
+        </div>
+
+        <!-- Transport Bar: Audio Demo Playback & Track Switcher -->
+        <div class="transport-bar">
+          <div class="transport-controls">
+            <button type="button" id="prevTrackBtn" class="icon-btn" title="Bài trước">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button type="button" id="playDemoBtn" class="icon-btn icon-btn--play" title="Nghe thử demo">
+              <svg id="playIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="pauseIcon" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6zm8-14v14h4V5z"/></svg>
+            </button>
+            <button type="button" id="nextTrackBtn" class="icon-btn" title="Bài tiếp theo">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+            </button>
+          </div>
+
+          <div class="transport-now">
+            <span id="demoTrackIndicator" class="now-title">Chế độ mẫu — thêm bài nhạc bên trái để nghe thử</span>
+            <div class="scrubber-wrap">
+              <span id="demoCurrentTime" class="time-readout">00:00</span>
+              <input id="demoScrubber" type="range" min="0" max="100" value="0" step="0.1" />
+              <span id="demoTotalTime" class="time-readout">00:00</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Hidden audio element for live demo playback -->
+  <audio id="demoAudio" preload="metadata"></audio>
+
+  <!-- Render Progress / Result Modal -->
+  <div id="renderModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="renderModalTitle">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="renderModalTitle">Đang xuất video</h3>
+        <button type="button" id="closeModalBtn" class="icon-btn hidden" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="progress-track">
+          <div id="renderProgressFill" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="renderStatusMsg">Đang gửi yêu cầu...</span>
+          <span id="renderPercentLabel" class="mono-val">0%</span>
+        </div>
+        <p id="renderEtaLabel" class="eta-note"></p>
+
+        <!-- Output result area -->
+        <div id="renderResultBox" class="result-box hidden">
+          <video id="resultVideoPlayer" class="result-video" controls playsinline></video>
+          <div class="result-actions">
+            <a id="downloadVideoLink" class="btn-primary" href="#" download>Tải video MP4</a>
+            <button type="button" id="copyTimestampsBtn" class="btn-ghost">Sao chép Timestamps</button>
+          </div>
+          <label class="ts-label" for="timestampsOutput">Mốc thời gian cho mô tả YouTube / TikTok</label>
+          <textarea id="timestampsOutput" class="ts-textarea" rows="5" readonly></textarea>
+        </div>
+
+        <div id="renderErrorBox" class="error-box hidden"></div>
+      </div>
+
+      <div class="modal-foot" id="renderRunningFoot">
+        <button type="button" id="cancelRenderBtn" class="btn-danger">Hủy xuất video</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MP3 Trimmer Modal -->
+  <div id="trimModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trimModalTitle">
+    <div class="modal-panel modal-panel--trim">
+      <div class="modal-head">
+        <h3 id="trimModalTitle">Cắt đoạn MP3</h3>
+        <button type="button" id="closeTrimModalBtn" class="icon-btn" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="trim-track-meta">
+          <strong id="trimTrackName">Tên bài hát</strong>
+          <span id="trimSelectedSummary" class="mono-val">00:00 → 00:00 (0.0s)</span>
+        </div>
+
+        <audio id="trimAudio" class="trim-audio-player" controls preload="metadata"></audio>
+
+        <!-- Visual Selected Range Track -->
+        <div class="trim-visual-bar" aria-hidden="true">
+          <div id="trimRangeHighlight" class="trim-range-highlight"></div>
+          <div id="trimPlayhead" class="trim-playhead"></div>
+        </div>
+
+        <div class="trim-controls-grid">
+          <div class="trim-bound-box">
+            <div class="trim-bound-head">
+              <label for="trimStartRange">Điểm bắt đầu</label>
+              <button type="button" id="trimSetStartNowBtn" class="btn-link">Lấy mốc đang phát</button>
+            </div>
+            <input id="trimStartRange" type="range" min="0" max="100" step="0.1" value="0" />
+            <div class="trim-num-row">
+              <input id="trimStartInput" type="number" min="0" step="0.1" value="0" class="text-input trim-num-input" />
+              <span id="trimStartFmt" class="mono-val">00:00</span>
+            </div>
+          </div>
+
+          <div class="trim-bound-box">
+            <div class="trim-bound-head">
+              <label for="trimEndRange">Điểm kết thúc</label>
+              <button type="button" id="trimSetEndNowBtn" class="btn-link">Lấy mốc đang phát</button>
+            </div>
+            <input id="trimEndRange" type="range" min="0" max="100" step="0.1" value="100" />
+            <div class="trim-num-row">
+              <input id="trimEndInput" type="number" min="0" step="0.1" value="0" class="text-input trim-num-input" />
+              <span id="trimEndFmt" class="mono-val">00:00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-foot modal-foot--split">
+        <button type="button" id="trimPreviewBtn" class="btn-ghost">Nghe thử đoạn cắt</button>
+        <div class="trim-foot-right">
+          <button type="button" id="trimCancelBtn" class="btn-ghost">Hủy</button>
+          <button type="button" id="trimApplyBtn" class="btn-primary">Áp dụng cắt MP3</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.git/
+.agents/
+backend/storage/uploads/*
+backend/storage/outputs/*
+backend/storage/jobs/*
+deploy/cloudflare/auth.env
+*.log

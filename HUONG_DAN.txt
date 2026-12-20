@@ -1,0 +1,21 @@
+CHILL 1 TRUC STUDIO - HUONG DAN SU DUNG
+=======================================
+
+1. Yeu cau:
+   - Windows 10 / 11
+   - Da cai Python 3.10+ (tich chon "Add Python to PATH" khi cai)
+
+2. Cai dat (chi lam 1 lan dau tien):
+   - Giai nen file zip ra 1 thu muc (vd: D:\Chill_1_Truc_Platform).
+   - Nhay dup file: Cai_Dat_Lan_Dau.bat
+   - Cho cai thu vien + FFmpeg + tu tao icon ngoai Desktop.
+
+3. Su dung hang ngay:
+   - Nhay dup icon "Chill 1 Truc Studio" ngoai Desktop
+     (hoac chay file Start_Chill_1_Truc.bat).
+   - Trinh duyet se tu mo vao http://127.0.0.1:8787.
+
+4. Luu y:
+   - Neu tai nhac YouTube bi bao loi 403, mo CMD chay:
+     python -m pip install -U yt-dlp
+   - Xoa bot file nhac/video cu trong backend\storage\ neu o cung day.
