@@ -71,6 +71,35 @@ def get_encoder_label() -> str:
     return label
 
 
+def get_encoder_args(quality: str = "high") -> Tuple[str, str, List[str], str]:
+    """
+    Returns (codec_name, label, ffmpeg_vcodec_args, audio_bitrate) for the requested quality preset.
+    Presets: 'balanced' (fast), 'high' (default, crisp), 'ultra' (studio quality).
+    """
+    codec, label, base_args = detect_best_encoder()
+    q = quality if quality in ("balanced", "high", "ultra") else "high"
+    if q == "balanced":
+        return codec, label, list(base_args), "192k"
+
+    if q == "ultra":
+        preset_map = {
+            "h264_nvenc": ["-c:v", "h264_nvenc", "-preset", "p7", "-rc", "vbr", "-cq", "15", "-b:v", "0", "-profile:v", "high", "-multipass", "qres"],
+            "h264_qsv": ["-c:v", "h264_qsv", "-preset", "slow", "-global_quality", "15", "-look_ahead", "0", "-profile:v", "high"],
+            "h264_amf": ["-c:v", "h264_amf", "-quality", "quality", "-qp_i", "15", "-qp_p", "15", "-profile:v", "high"],
+            "libx264": ["-c:v", "libx264", "-preset", "slow", "-crf", "16", "-profile:v", "high"],
+        }
+        return codec, label, preset_map.get(codec, list(base_args)), "320k"
+
+    # 'high'
+    preset_map = {
+        "h264_nvenc": ["-c:v", "h264_nvenc", "-preset", "p6", "-rc", "vbr", "-cq", "18", "-b:v", "0", "-profile:v", "high"],
+        "h264_qsv": ["-c:v", "h264_qsv", "-preset", "medium", "-global_quality", "18", "-look_ahead", "0", "-profile:v", "high"],
+        "h264_amf": ["-c:v", "h264_amf", "-quality", "quality", "-qp_i", "18", "-qp_p", "18", "-profile:v", "high"],
+        "libx264": ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-profile:v", "high"],
+    }
+    return codec, label, preset_map.get(codec, list(base_args)), "320k"
+
+
 def build_static_effect_filter(effect_id: str, intensity: float) -> str:
     """Color grading / shift / vignette filters that do NOT change frame-to-frame."""
     i = max(0.0, min(1.0, float(intensity)))
@@ -326,6 +355,7 @@ def _pregrade_loop_clip(
     vcodec_args: List[str],
     bg_blur: float = 0.0,
     bg_dim: float = 0.0,
+    target_fps: int = 30,
 ) -> Path:
     """
     Scales, crops, blurs/dims, and bakes ALL visual effects into the short background clip ONCE,
@@ -333,7 +363,7 @@ def _pregrade_loop_clip(
     """
     out_clip = work_dir / "graded_loop.mp4"
     vf_parts = [
-        "fps=24",
+        f"fps={target_fps}",
         f"scale={width}:{height}:force_original_aspect_ratio=increase",
         f"crop={width}:{height}",
         "setsar=1",
@@ -394,6 +424,12 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
         audio_effect = payload.get("audioEffect", "none")
         crossfade = float(payload.get("crossfadeSeconds", 0.0))
         normalize_audio = bool(payload.get("normalizeAudio", True))
+        quality = str(payload.get("quality", "high"))
+        raw_fps = int(payload.get("fps", 30))
+        target_fps = raw_fps if raw_fps in (24, 30, 60) else 30
+        codec, encoder_tag, base_vcodec_args, default_abitrate = get_encoder_args(quality)
+        req_abitrate = str(payload.get("audioBitrate") or default_abitrate)
+        audio_bitrate = req_abitrate if req_abitrate in ("192k", "256k", "320k") else default_abitrate
         tracks = payload.get("tracks", [])
 
         # Stage 1: Prepare & merge audio (2% -> 26%)
@@ -407,13 +443,12 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
             crossfade_seconds=crossfade,
             normalize_audio=normalize_audio,
             audio_effect=audio_effect,
+            audio_bitrate=audio_bitrate,
             on_progress=on_audio_progress,
             cancel_check=lambda: job.cancel_requested,
         )
         job.total_duration = total_dur
         job.timestamps_text = timestamps_text
-
-        codec, encoder_tag, base_vcodec_args = detect_best_encoder()
 
         # Stage 2: Pre-grade background ONCE & render slides (26% -> 42%)
         job.stage = "slides"
@@ -428,9 +463,18 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
                 bg_path, width, height, effect_id, effect_intensity, work_dir, bg_blur, bg_dim
             )
         else:
-            job.message = f"Đang xử lý clip lặp 1 lần ({encoder_tag})..."
+            job.message = f"Đang xử lý clip lặp 1 lần ({encoder_tag}, {target_fps}fps)..."
             graded_loop_clip = _pregrade_loop_clip(
-                bg_path, width, height, effect_id, effect_intensity, work_dir, base_vcodec_args, bg_blur, bg_dim
+                bg_path,
+                width,
+                height,
+                effect_id,
+                effect_intensity,
+                work_dir,
+                base_vcodec_args,
+                bg_blur,
+                bg_dim,
+                target_fps=target_fps,
             )
 
         def on_slide_progress(p: float, msg: str) -> None:
@@ -488,13 +532,13 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
                 "-c:a",
                 "aac",
                 "-b:a",
-                "192k",
+                audio_bitrate,
             ]
 
         if bg_type == "image":
             # FAST PATH: Background + static color/vignette + text already baked into slide JPGs!
             if grain_fx or cam_timer_fx or v_fade_fx:
-                fps = 24 if v_fade_fx else 12
+                fps = target_fps if (v_fade_fx or quality in ("high", "ultra")) else min(target_fps, 24)
                 vf_chain = [f"fps={fps}"]
                 if grain_fx:
                     vf_chain.append(grain_fx)
@@ -561,7 +605,7 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
                 ]
         else:
             # FAST LOOP CLIP PATH: Pre-graded clip looped + lightweight YUV overlay
-            fps = 24
+            fps = target_fps
             assert graded_loop_clip is not None
             post_filters = []
             if cam_timer_fx:

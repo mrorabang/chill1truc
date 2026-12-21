@@ -21,12 +21,18 @@
     },
   };
 
+  const SESSION_STORAGE_KEY = 'chill_1_truc_session_v1';
+  let saveSessionTimer = null;
+  let isRestoringSession = false;
+
   const state = {
     fonts: [],
     effects: [],
     nvenc: false,
     format: 'youtube_16_9',
     resolution: '1080p',
+    fps: 30,
+    quality: 'high',
     outputName: 'chill_1_truc_mix',
     background: null, // { fileName, originalName, mediaType: 'image'|'video', url, duration }
     effect: 'vintage_film',
@@ -63,6 +69,8 @@
 
   const dom = {
     resolutionSelect: $('#resolutionSelect'),
+    fpsSelect: $('#fpsSelect'),
+    qualitySelect: $('#qualitySelect'),
     encoderBadge: $('#encoderBadge'),
     exportBtn: $('#exportBtn'),
     bgDropzone: $('#bgDropzone'),
@@ -119,6 +127,7 @@
     videoFrame: $('#videoFrame'),
     stageDimLabel: $('#stageDimLabel'),
     resetLayoutBtn: $('#resetLayoutBtn'),
+    newSessionBtn: $('#newSessionBtn'),
     bgMediaLayer: $('#bgMediaLayer'),
     defaultAmbientBg: $('#defaultAmbientBg'),
     previewBgImage: $('#previewBgImage'),
@@ -273,6 +282,7 @@
       .join('');
 
     // Populate effects grid
+    await restoreSession();
     renderEffectGrid();
     renderTracksTable();
     bindEvents();
@@ -392,15 +402,22 @@
     dom.videoFrame.style.width = `${Math.floor(w)}px`;
     dom.videoFrame.style.height = `${Math.floor(h)}px`;
 
-    const dims =
-      state.format === 'tiktok_9_16'
-        ? state.resolution === '720p'
-          ? '720 × 1280'
-          : '1080 × 1920'
-        : state.resolution === '720p'
-        ? '1280 × 720'
-        : '1920 × 1080';
-    dom.stageDimLabel.textContent = dims;
+    const dimMap = {
+      youtube_16_9: {
+        '720p': '1280 × 720',
+        '1080p': '1920 × 1080',
+        '1440p': '2560 × 1440 (2K)',
+        '2160p': '3840 × 2160 (4K)',
+      },
+      tiktok_9_16: {
+        '720p': '720 × 1280',
+        '1080p': '1080 × 1920',
+        '1440p': '1440 × 2560 (2K)',
+        '2160p': '2160 × 3840 (4K)',
+      },
+    };
+    const fmtDims = dimMap[state.format] || dimMap.youtube_16_9;
+    dom.stageDimLabel.textContent = fmtDims[state.resolution] || fmtDims['1080p'];
   }
 
   function getPreviewScale() {
@@ -415,6 +432,7 @@
     updatePreviewPositions();
     updatePreviewTypography();
     updateTransportInfo();
+    scheduleSaveSession();
   }
 
   function updatePreviewEffect() {
@@ -561,6 +579,7 @@
       dom.previewLogoImg.classList.add('hidden');
       dom.previewLogoPlaceholder.classList.remove('hidden');
     }
+    scheduleSaveSession();
   }
 
   function updatePreviewPositions() {
@@ -790,6 +809,7 @@
       dom.snapGuideX.classList.remove('is-visible');
       dom.snapGuideY.classList.remove('is-visible');
       try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+      scheduleSaveSession();
     };
 
     el.addEventListener('pointerup', endDrag);
@@ -810,6 +830,238 @@
   }
 
   // =========================================================================
+  // Session Auto-Save & Restore (localStorage)
+  // =========================================================================
+  function scheduleSaveSession() {
+    if (isRestoringSession) return;
+    clearTimeout(saveSessionTimer);
+    saveSessionTimer = setTimeout(saveSession, 350);
+  }
+
+  function saveSession() {
+    if (isRestoringSession) return;
+    try {
+      const snapshot = {
+        v: 1,
+        savedAt: Date.now(),
+        format: state.format,
+        resolution: state.resolution,
+        fps: state.fps,
+        quality: state.quality,
+        outputName: dom.outputNameInput ? dom.outputNameInput.value : state.outputName,
+        background: state.background,
+        effect: state.effect,
+        effectIntensity: state.effectIntensity,
+        backgroundBlur: state.backgroundBlur,
+        backgroundDim: state.backgroundDim,
+        audioEffect: state.audioEffect,
+        videoFadeSeconds: state.videoFadeSeconds,
+        crossfadeSeconds: state.crossfadeSeconds,
+        normalizeAudio: state.normalizeAudio,
+        lyricsScope: state.lyricsScope,
+        selectedLayer: state.selectedLayer,
+        activeTrackIndex: state.activeTrackIndex,
+        layers: state.layers,
+        tracks: state.tracks,
+      };
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(snapshot));
+    } catch (err) {
+      // Ignore quota / private browsing errors
+    }
+  }
+
+  async function checkAssetExists(url) {
+    if (!url) return false;
+    try {
+      const res = await fetch(url, { method: 'HEAD' });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function applyBackgroundUI(data) {
+    if (!data) {
+      dom.bgStatusTag.textContent = 'Chưa tải nền';
+      dom.bgStatusTag.classList.remove('is-ready');
+      dom.bgDropTitle.textContent = 'Kéo thả hoặc chọn ảnh chill / video nền';
+      dom.bgDropHint.textContent = 'Hỗ trợ JPG, PNG, WebP hoặc MP4, WebM, MOV';
+      dom.previewBgVideo.pause();
+      dom.previewBgVideo.classList.add('hidden');
+      dom.previewBgImage.classList.add('hidden');
+      dom.defaultAmbientBg.classList.remove('hidden');
+      return;
+    }
+    dom.bgDropTitle.textContent = data.originalName || data.fileName || 'Nền đã lưu';
+    if (data.mediaType === 'video') {
+      dom.bgStatusTag.textContent = `Clip lặp${data.duration ? ' · ' + formatTime(data.duration) : ''}`;
+      dom.bgDropHint.textContent = 'Clip sẽ tự động lặp mượt xuyên suốt video';
+      dom.previewBgImage.classList.add('hidden');
+      dom.defaultAmbientBg.classList.add('hidden');
+      dom.previewBgVideo.src = data.url;
+      dom.previewBgVideo.classList.remove('hidden');
+      dom.previewBgVideo.play().catch(() => {});
+    } else {
+      dom.bgStatusTag.textContent = 'Ảnh tĩnh';
+      dom.bgDropHint.textContent = 'Đã sẵn sàng — bấm lại để đổi ảnh hoặc clip';
+      dom.previewBgVideo.pause();
+      dom.previewBgVideo.classList.add('hidden');
+      dom.defaultAmbientBg.classList.add('hidden');
+      dom.previewBgImage.src = data.url;
+      dom.previewBgImage.classList.remove('hidden');
+    }
+    dom.bgStatusTag.classList.add('is-ready');
+  }
+
+  async function restoreSession() {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    } catch {
+      return;
+    }
+    if (!raw) return;
+
+    let saved = null;
+    try {
+      saved = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!saved || typeof saved !== 'object') return;
+
+    isRestoringSession = true;
+    try {
+      if (saved.format === 'youtube_16_9' || saved.format === 'tiktok_9_16') {
+        state.format = saved.format;
+      }
+      if (['720p', '1080p', '1440p', '2160p'].includes(saved.resolution)) {
+        state.resolution = saved.resolution;
+      }
+      if ([24, 30, 60].includes(Number(saved.fps))) {
+        state.fps = Number(saved.fps);
+      }
+      if (['balanced', 'high', 'ultra'].includes(saved.quality)) {
+        state.quality = saved.quality;
+      }
+      if (typeof saved.outputName === 'string' && saved.outputName.trim()) {
+        state.outputName = saved.outputName;
+      }
+      if (typeof saved.effect === 'string') state.effect = saved.effect;
+      if (typeof saved.effectIntensity === 'number') state.effectIntensity = saved.effectIntensity;
+      if (typeof saved.backgroundBlur === 'number') state.backgroundBlur = saved.backgroundBlur;
+      if (typeof saved.backgroundDim === 'number') state.backgroundDim = saved.backgroundDim;
+      if (typeof saved.audioEffect === 'string') state.audioEffect = saved.audioEffect;
+      if (typeof saved.videoFadeSeconds === 'number') state.videoFadeSeconds = saved.videoFadeSeconds;
+      if (typeof saved.crossfadeSeconds === 'number') state.crossfadeSeconds = saved.crossfadeSeconds;
+      if (typeof saved.normalizeAudio === 'boolean') state.normalizeAudio = saved.normalizeAudio;
+      if (saved.lyricsScope === 'track' || saved.lyricsScope === 'global') state.lyricsScope = saved.lyricsScope;
+      if (typeof saved.selectedLayer === 'string') state.selectedLayer = saved.selectedLayer;
+
+      if (saved.layers && typeof saved.layers === 'object') {
+        const base = structuredClone(DEFAULT_LAYOUT[state.format]);
+        Object.keys(base).forEach((k) => {
+          if (saved.layers[k] && typeof saved.layers[k] === 'object') {
+            base[k] = { ...base[k], ...saved.layers[k] };
+          }
+        });
+        state.layers = base;
+      }
+
+      if (Array.isArray(saved.tracks) && saved.tracks.length > 0) {
+        state.tracks = saved.tracks.map((t) => ({
+          id: t.id || cryptoId(),
+          title: typeof t.title === 'string' ? t.title : '',
+          fileName: t.fileName || null,
+          originalName: t.originalName || null,
+          url: t.url || null,
+          duration: Number(t.duration) || 0,
+          lyrics: typeof t.lyrics === 'string' ? t.lyrics : '',
+          isSample: Boolean(t.isSample),
+        }));
+      }
+
+      // Verify server uploads still exist
+      let droppedAny = false;
+      const checks = [];
+      if (saved.background && saved.background.url) {
+        checks.push(
+          checkAssetExists(saved.background.url).then((ok) => {
+            if (ok) state.background = saved.background;
+            else droppedAny = true;
+          })
+        );
+      }
+      if (state.layers.logo && state.layers.logo.url) {
+        checks.push(
+          checkAssetExists(state.layers.logo.url).then((ok) => {
+            if (!ok) {
+              state.layers.logo.fileName = null;
+              state.layers.logo.originalName = null;
+              state.layers.logo.url = null;
+              state.layers.logo.enabled = false;
+              droppedAny = true;
+            }
+          })
+        );
+      }
+      state.tracks.forEach((t) => {
+        if (t.url) {
+          checks.push(
+            checkAssetExists(t.url).then((ok) => {
+              if (!ok) {
+                t.fileName = null;
+                t.originalName = null;
+                t.url = null;
+                t.duration = 0;
+                droppedAny = true;
+              }
+            })
+          );
+        }
+      });
+      if (checks.length) await Promise.all(checks);
+
+      if (typeof saved.activeTrackIndex === 'number') {
+        state.activeTrackIndex = Math.max(0, Math.min(state.tracks.length - 1, saved.activeTrackIndex));
+      }
+
+      // Sync UI controls
+      $$('.seg-btn[data-format]').forEach((b) =>
+        b.classList.toggle('is-active', b.dataset.format === state.format)
+      );
+      dom.resolutionSelect.value = state.resolution;
+      if (dom.fpsSelect) dom.fpsSelect.value = String(state.fps);
+      if (dom.qualitySelect) dom.qualitySelect.value = state.quality;
+      dom.outputNameInput.value = state.outputName;
+      dom.effectIntensity.value = String(Math.round(state.effectIntensity * 100));
+      dom.effectIntensityVal.textContent = `${Math.round(state.effectIntensity * 100)}%`;
+      dom.bgBlurSlider.value = String(state.backgroundBlur);
+      dom.bgBlurVal.textContent = state.backgroundBlur > 0 ? `${state.backgroundBlur}` : 'Tắt';
+      dom.bgDimSlider.value = String(Math.round(state.backgroundDim * 100));
+      dom.bgDimVal.textContent = `${Math.round(state.backgroundDim * 100)}%`;
+      dom.audioEffectSelect.value = state.audioEffect;
+      dom.videoFadeSelect.value = String(state.videoFadeSeconds);
+      dom.crossfadeSelect.value = String(state.crossfadeSeconds);
+      dom.normalizeAudioToggle.checked = state.normalizeAudio;
+      dom.tracklistToggle.checked = Boolean(state.layers.tracklist.enabled);
+      dom.lyricsToggle.checked = Boolean(state.layers.lyrics.enabled);
+      dom.lyricsControls.classList.toggle('is-collapsed', !state.layers.lyrics.enabled);
+
+      applyBackgroundUI(state.background);
+      loadActiveTrackAudio(false);
+
+      showToast(
+        droppedAny
+          ? 'Đã khôi phục phiên cũ (một vài file đã bị xóa trên server).'
+          : 'Đã khôi phục phiên làm việc gần nhất.'
+      );
+    } finally {
+      isRestoringSession = false;
+    }
+  }
+
+  // =========================================================================
   // Upload Handlers
   // =========================================================================
   async function handleBackgroundUpload(file) {
@@ -823,25 +1075,8 @@
       if (!res.ok) throw new Error(data.detail || 'Tải nền thất bại.');
 
       state.background = data;
-      dom.bgDropTitle.textContent = data.originalName;
-      if (data.mediaType === 'video') {
-        dom.bgStatusTag.textContent = `Clip lặp${data.duration ? ' · ' + formatTime(data.duration) : ''}`;
-        dom.bgDropHint.textContent = 'Clip sẽ tự động lặp mượt xuyên suốt video';
-        dom.previewBgImage.classList.add('hidden');
-        dom.defaultAmbientBg.classList.add('hidden');
-        dom.previewBgVideo.src = data.url;
-        dom.previewBgVideo.classList.remove('hidden');
-        dom.previewBgVideo.play().catch(() => {});
-      } else {
-        dom.bgStatusTag.textContent = 'Ảnh tĩnh';
-        dom.bgDropHint.textContent = 'Đã sẵn sàng — bấm lại để đổi ảnh hoặc clip';
-        dom.previewBgVideo.pause();
-        dom.previewBgVideo.classList.add('hidden');
-        dom.defaultAmbientBg.classList.add('hidden');
-        dom.previewBgImage.src = data.url;
-        dom.previewBgImage.classList.remove('hidden');
-      }
-      dom.bgStatusTag.classList.add('is-ready');
+      applyBackgroundUI(data);
+      scheduleSaveSession();
       showToast('Đã cập nhật nền video.');
     } catch (err) {
       dom.bgStatusTag.textContent = 'Lỗi tải nền';
@@ -954,6 +1189,8 @@
       outputName: dom.outputNameInput.value.trim() || 'chill_1_truc_mix',
       format: state.format,
       resolution: state.resolution,
+      fps: Number(state.fps) || 30,
+      quality: state.quality || 'high',
       backgroundFileName: state.background.fileName,
       backgroundType: state.background.mediaType,
       effect: state.effect,
@@ -1094,7 +1331,34 @@
     dom.resolutionSelect.addEventListener('change', (e) => {
       state.resolution = e.target.value;
       updateFrameSize();
+      scheduleSaveSession();
     });
+
+    if (dom.fpsSelect) {
+      dom.fpsSelect.addEventListener('change', (e) => {
+        state.fps = Number(e.target.value) || 30;
+        scheduleSaveSession();
+      });
+    }
+
+    if (dom.qualitySelect) {
+      dom.qualitySelect.addEventListener('change', (e) => {
+        state.quality = e.target.value;
+        scheduleSaveSession();
+      });
+    }
+
+    if (dom.newSessionBtn) {
+      dom.newSessionBtn.addEventListener('click', () => {
+        if (!window.confirm('Xóa phiên đang làm dở và bắt đầu lại từ đầu?')) return;
+        try {
+          localStorage.removeItem(SESSION_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+        window.location.reload();
+      });
+    }
 
     // Background upload & drag/drop
     dom.bgFileInput.addEventListener('change', (e) => {
@@ -1151,10 +1415,12 @@
 
     dom.audioEffectSelect.addEventListener('change', (e) => {
       state.audioEffect = e.target.value;
+      scheduleSaveSession();
     });
 
     dom.videoFadeSelect.addEventListener('change', (e) => {
       state.videoFadeSeconds = Number(e.target.value);
+      scheduleSaveSession();
     });
 
     // Red X close/remove button on every draggable layer
@@ -1317,9 +1583,15 @@
     // Audio & Tracklist options
     dom.crossfadeSelect.addEventListener('change', (e) => {
       state.crossfadeSeconds = Number(e.target.value);
+      scheduleSaveSession();
     });
     dom.normalizeAudioToggle.addEventListener('change', (e) => {
       state.normalizeAudio = e.target.checked;
+      scheduleSaveSession();
+    });
+    dom.outputNameInput.addEventListener('input', (e) => {
+      state.outputName = e.target.value;
+      scheduleSaveSession();
     });
     dom.tracklistToggle.addEventListener('change', (e) => {
       state.layers.tracklist.enabled = e.target.checked;

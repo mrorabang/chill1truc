@@ -101,7 +101,10 @@ class TrimAudioRequest(BaseModel):
 class RenderRequest(BaseModel):
     outputName: str = "chill_1_truc"
     format: str = "youtube_16_9"  # youtube_16_9 | tiktok_9_16
-    resolution: str = "1080p"     # 720p | 1080p
+    resolution: str = "1080p"     # 720p | 1080p | 1440p | 2160p
+    fps: int = Field(default=30, ge=24, le=60)
+    quality: str = "high"         # balanced | high | ultra
+    audioBitrate: Optional[str] = None
     backgroundFileName: str
     backgroundType: str = "image"  # image | video
     effect: str = "vintage_film"
@@ -516,6 +519,9 @@ def start_render(req: RenderRequest):
         "outputName": req.outputName,
         "format": req.format,
         "resolution": req.resolution,
+        "fps": req.fps,
+        "quality": req.quality,
+        "audioBitrate": req.audioBitrate,
         "backgroundPath": str(bg_path),
         "backgroundType": req.backgroundType,
         "effect": req.effect,

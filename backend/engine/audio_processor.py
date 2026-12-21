@@ -76,6 +76,7 @@ def prepare_and_merge_audio(
     crossfade_seconds: float = 0.0,
     normalize_audio: bool = True,
     audio_effect: str = "none",
+    audio_bitrate: str = "320k",
     on_progress: Optional[Callable[[float, str], None]] = None,
     cancel_check: Optional[Callable[[], bool]] = None,
 ) -> tuple[Path, List[PreparedTrack], float, str]:
@@ -186,6 +187,8 @@ def prepare_and_merge_audio(
     if on_progress:
         on_progress(0.75, "Đang ghép master audio...")
 
+    safe_bitrate = audio_bitrate if audio_bitrate in ("192k", "256k", "320k") else "320k"
+
     if len(prepared) == 1:
         cmd = [
             "ffmpeg",
@@ -195,7 +198,7 @@ def prepare_and_merge_audio(
             "-c:a",
             "aac",
             "-b:a",
-            "192k",
+            safe_bitrate,
             "-movflags",
             "+faststart",
             str(master_audio),
@@ -219,7 +222,7 @@ def prepare_and_merge_audio(
             "-c:a",
             "aac",
             "-b:a",
-            "192k",
+            safe_bitrate,
             "-movflags",
             "+faststart",
             str(master_audio),
@@ -247,7 +250,7 @@ def prepare_and_merge_audio(
                 "-c:a",
                 "aac",
                 "-b:a",
-                "192k",
+                safe_bitrate,
                 "-movflags",
                 "+faststart",
                 str(master_audio),

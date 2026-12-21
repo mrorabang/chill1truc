@@ -35,8 +35,20 @@
 
       <div class="bar-actions">
         <select id="resolutionSelect" class="compact-select" aria-label="Độ phân giải">
-          <option value="1080p">Full HD 1080p</option>
+          <option value="2160p">4K 2160p</option>
+          <option value="1440p">2K 1440p</option>
+          <option value="1080p" selected>Full HD 1080p</option>
           <option value="720p">HD 720p</option>
+        </select>
+        <select id="fpsSelect" class="compact-select" aria-label="Tốc độ khung hình (FPS)" title="Tốc độ khung hình">
+          <option value="24">24 fps</option>
+          <option value="30" selected>30 fps</option>
+          <option value="60">60 fps</option>
+        </select>
+        <select id="qualitySelect" class="compact-select" aria-label="Chất lượng xuất video" title="Chất lượng mã hóa">
+          <option value="balanced">Nhanh</option>
+          <option value="high" selected>Cao</option>
+          <option value="ultra">Siêu nét</option>
         </select>
         <span id="encoderBadge" class="encoder-pill" title="Bộ mã hóa video">Đang kiểm tra GPU</span>
         <button type="button" id="exportBtn" class="btn-primary">
@@ -244,6 +256,7 @@
           <div class="stage-meta">
             <span id="stageDimLabel">1920 × 1080</span>
             <button type="button" id="resetLayoutBtn" class="btn-link">Đặt lại bố cục</button>
+            <button type="button" id="newSessionBtn" class="btn-link" title="Xóa phiên nháp đã lưu và bắt đầu lại">Phiên mới</button>
           </div>
         </div>
 
