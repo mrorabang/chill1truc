@@ -24,6 +24,7 @@ from engine.presets import (
     FONTS,
     FONTS_DIR,
     OUTPUTS_DIR,
+    STORAGE_DIR,
     UPLOADS_DIR,
 )
 from engine.video_builder import (
@@ -480,10 +481,43 @@ def trim_audio(req: TrimAudioRequest):
     }
 
 
-@app.get("/api/uploads/{file_name}")
+@app.api_route("/api/uploads/{file_name}", methods=["GET", "HEAD"])
 def get_uploaded_file(file_name: str):
     path = _safe_upload_path(file_name)
     return FileResponse(path)
+
+
+_SESSION_FILE = STORAGE_DIR / "last_session.json"
+_SESSION_LOCK = threading.Lock()
+
+
+@app.get("/api/session")
+def get_saved_session():
+    with _SESSION_LOCK:
+        if not _SESSION_FILE.exists():
+            return {"session": None}
+        try:
+            data = json.loads(_SESSION_FILE.read_text(encoding="utf-8"))
+            return {"session": data}
+        except Exception:
+            return {"session": None}
+
+
+@app.post("/api/session")
+def save_session_state(payload: Dict):
+    with _SESSION_LOCK:
+        tmp = _SESSION_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(_SESSION_FILE)
+    return {"ok": True}
+
+
+@app.delete("/api/session")
+def delete_saved_session():
+    with _SESSION_LOCK:
+        if _SESSION_FILE.exists():
+            _SESSION_FILE.unlink(missing_ok=True)
+    return {"ok": True}
 
 
 @app.post("/api/render")

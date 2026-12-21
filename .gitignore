@@ -5,6 +5,7 @@ deploy/cloudflare/auth.env
 backend/storage/uploads/*
 backend/storage/outputs/*
 backend/storage/jobs/*
+backend/storage/last_session.json
 .agents/
 *.log
 /*.mp4

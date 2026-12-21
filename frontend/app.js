@@ -838,35 +838,50 @@
     saveSessionTimer = setTimeout(saveSession, 350);
   }
 
-  function saveSession() {
+  function buildSessionSnapshot() {
+    return {
+      v: 1,
+      savedAt: Date.now(),
+      format: state.format,
+      resolution: state.resolution,
+      fps: state.fps,
+      quality: state.quality,
+      outputName: dom.outputNameInput ? dom.outputNameInput.value : state.outputName,
+      background: state.background,
+      effect: state.effect,
+      effectIntensity: state.effectIntensity,
+      backgroundBlur: state.backgroundBlur,
+      backgroundDim: state.backgroundDim,
+      audioEffect: state.audioEffect,
+      videoFadeSeconds: state.videoFadeSeconds,
+      crossfadeSeconds: state.crossfadeSeconds,
+      normalizeAudio: state.normalizeAudio,
+      lyricsScope: state.lyricsScope,
+      selectedLayer: state.selectedLayer,
+      activeTrackIndex: state.activeTrackIndex,
+      layers: state.layers,
+      tracks: state.tracks,
+    };
+  }
+
+  function saveSession(useKeepalive = false) {
     if (isRestoringSession) return;
+    const snapshot = buildSessionSnapshot();
+    const body = JSON.stringify(snapshot);
     try {
-      const snapshot = {
-        v: 1,
-        savedAt: Date.now(),
-        format: state.format,
-        resolution: state.resolution,
-        fps: state.fps,
-        quality: state.quality,
-        outputName: dom.outputNameInput ? dom.outputNameInput.value : state.outputName,
-        background: state.background,
-        effect: state.effect,
-        effectIntensity: state.effectIntensity,
-        backgroundBlur: state.backgroundBlur,
-        backgroundDim: state.backgroundDim,
-        audioEffect: state.audioEffect,
-        videoFadeSeconds: state.videoFadeSeconds,
-        crossfadeSeconds: state.crossfadeSeconds,
-        normalizeAudio: state.normalizeAudio,
-        lyricsScope: state.lyricsScope,
-        selectedLayer: state.selectedLayer,
-        activeTrackIndex: state.activeTrackIndex,
-        layers: state.layers,
-        tracks: state.tracks,
-      };
-      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(snapshot));
-    } catch (err) {
+      localStorage.setItem(SESSION_STORAGE_KEY, body);
+    } catch {
       // Ignore quota / private browsing errors
+    }
+    try {
+      fetch('/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: Boolean(useKeepalive),
+      }).catch(() => {});
+    } catch {
+      // ignore
     }
   }
 
@@ -874,9 +889,10 @@
     if (!url) return false;
     try {
       const res = await fetch(url, { method: 'HEAD' });
-      return res.ok;
+      if (res.status === 404) return false;
+      return true;
     } catch {
-      return false;
+      return true;
     }
   }
 
@@ -914,19 +930,32 @@
   }
 
   async function restoreSession() {
-    let raw = null;
+    let localSaved = null;
     try {
-      raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (raw) localSaved = JSON.parse(raw);
     } catch {
-      return;
+      localSaved = null;
     }
-    if (!raw) return;
+
+    let serverSaved = null;
+    try {
+      const res = await fetch('/api/session');
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.session && typeof data.session === 'object') {
+          serverSaved = data.session;
+        }
+      }
+    } catch {
+      serverSaved = null;
+    }
 
     let saved = null;
-    try {
-      saved = JSON.parse(raw);
-    } catch {
-      return;
+    if (serverSaved && localSaved) {
+      saved = (serverSaved.savedAt || 0) >= (localSaved.savedAt || 0) ? serverSaved : localSaved;
+    } else {
+      saved = serverSaved || localSaved;
     }
     if (!saved || typeof saved !== 'object') return;
 
@@ -1349,16 +1378,31 @@
     }
 
     if (dom.newSessionBtn) {
-      dom.newSessionBtn.addEventListener('click', () => {
+      dom.newSessionBtn.addEventListener('click', async () => {
         if (!window.confirm('Xóa phiên đang làm dở và bắt đầu lại từ đầu?')) return;
+        isRestoringSession = true;
+        clearTimeout(saveSessionTimer);
         try {
           localStorage.removeItem(SESSION_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+        try {
+          await fetch('/api/session', { method: 'DELETE' });
         } catch {
           // ignore
         }
         window.location.reload();
       });
     }
+
+    window.addEventListener('pagehide', () => {
+      if (saveSessionTimer) {
+        clearTimeout(saveSessionTimer);
+        saveSessionTimer = null;
+        saveSession(true);
+      }
+    });
 
     // Background upload & drag/drop
     dom.bgFileInput.addEventListener('change', (e) => {
