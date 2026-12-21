@@ -493,6 +493,7 @@
 
   function updatePreviewContent() {
     const active = getActiveTrack();
+    dom.elTitle.classList.toggle('hidden', !state.layers.title.enabled);
     dom.previewTitleText.textContent = active ? active.title || 'Chưa đặt tên bài' : 'Chill 1 Trúc';
 
     // Lyrics
@@ -1330,6 +1331,10 @@
     $$('.layer-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
         const layer = btn.dataset.selectLayer;
+        if (layer === 'title' && !state.layers.title.enabled) {
+          state.layers.title.enabled = true;
+          updatePreviewContent();
+        }
         if (layer === 'lyrics' && !state.layers.lyrics.enabled) {
           dom.lyricsToggle.checked = true;
           state.layers.lyrics.enabled = true;
