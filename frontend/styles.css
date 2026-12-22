@@ -2086,3 +2086,97 @@ textarea:focus-visible,
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Collapsible Accordion Headers & Horizontal FX Nav Tabs */
+.section-head--collapsible {
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 0;
+  padding: 2px 0;
+}
+
+.section-head--collapsible + .collapsible-body:not(.is-collapsed) {
+  margin-top: 11px;
+}
+
+.section-title-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.collapse-arrow-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.collapse-arrow-btn:hover {
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
+.collapse-arrow-btn.is-collapsed {
+  transform: rotate(-90deg);
+}
+
+.fx-nav-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--studio-ground);
+  border: 1px solid var(--border-hairline);
+}
+
+.fx-nav-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.fx-nav-tab:hover {
+  color: var(--ink-primary);
+}
+
+.fx-nav-tab.is-active {
+  background: var(--panel-elevated);
+  color: var(--ink-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.tab-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff6ba9;
+  display: inline-block;
+}
+
+.console-section--tracks {
+  border-bottom: 1px solid var(--border-hairline);
+  flex: none;
+}

@@ -90,6 +90,9 @@
     motionEffectGrid: $('#motionEffectGrid'),
     motionIntensity: $('#motionIntensity'),
     motionIntensityVal: $('#motionIntensityVal'),
+    fxPaneColor: $('#fxPaneColor'),
+    fxPaneMotion: $('#fxPaneMotion'),
+    motionActiveDot: $('#motionActiveDot'),
     bgBlurSlider: $('#bgBlurSlider'),
     bgBlurVal: $('#bgBlurVal'),
     bgDimSlider: $('#bgDimSlider'),
@@ -406,6 +409,9 @@
     motionParticles = [];
     const eff = state.motionEffect || 'none';
     const dens = Math.max(0.1, Math.min(1.0, state.motionIntensity || 0.6));
+    if (dom.motionActiveDot) {
+      dom.motionActiveDot.classList.toggle('hidden', eff === 'none');
+    }
     if (eff === 'none') return;
 
     const countMap = {
@@ -1784,6 +1790,51 @@
         scheduleSaveSession();
       });
     }
+
+    // Horizontal FX Nav Tabs (Bộ lọc màu | Hiệu ứng động)
+    $$('[data-fx-tab]').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const tab = tabBtn.dataset.fxTab;
+        $$('[data-fx-tab]').forEach((b) => {
+          const active = b === tabBtn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        if (dom.fxPaneColor) dom.fxPaneColor.classList.toggle('hidden', tab !== 'color');
+        if (dom.fxPaneMotion) dom.fxPaneMotion.classList.toggle('hidden', tab !== 'motion');
+        // Ensure FX section is expanded when switching tabs
+        setSectionCollapsed('fxCollapseBody', false);
+      });
+    });
+
+    // Collapsible Accordion Sections (Arrow toggle)
+    function setSectionCollapsed(targetId, collapsed) {
+      const body = document.getElementById(targetId);
+      if (!body) return;
+      body.classList.toggle('is-collapsed', collapsed);
+      const arrowBtn = document.querySelector(`[data-collapse-btn="${targetId}"]`);
+      if (arrowBtn) {
+        arrowBtn.classList.toggle('is-collapsed', collapsed);
+        arrowBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      }
+    }
+
+    $$('[data-collapse-trigger]').forEach((header) => {
+      header.addEventListener('click', (e) => {
+        if (e.target.closest('[data-stop-collapse]') || e.target.closest('[data-fx-tab]')) return;
+        const targetId = header.dataset.collapseTrigger;
+        const body = document.getElementById(targetId);
+        if (!body) return;
+        const willCollapse = !body.classList.contains('is-collapsed');
+        setSectionCollapsed(targetId, willCollapse);
+      });
+    });
+
+    // Keep Lyrics collapse arrow synced when switch toggles
+    dom.lyricsToggle.addEventListener('change', (e) => {
+      setSectionCollapsed('lyricsControls', !e.target.checked);
+    });
 
     dom.bgBlurSlider.addEventListener('input', (e) => {
       const v = Number(e.target.value);
