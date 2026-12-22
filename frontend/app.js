@@ -77,6 +77,14 @@
     resolutionSelect: $('#resolutionSelect'),
     fpsSelect: $('#fpsSelect'),
     qualitySelect: $('#qualitySelect'),
+    exportSettingsBtn: $('#exportSettingsBtn'),
+    exportSettingsLabel: $('#exportSettingsLabel'),
+    exportSettingsPopover: $('#exportSettingsPopover'),
+    exportSettingsWrap: $('#exportSettingsWrap'),
+    layerMenuBtn: $('#layerMenuBtn'),
+    layerMenuCurrent: $('#layerMenuCurrent'),
+    layerMenuPopover: $('#layerMenuPopover'),
+    layerMenuWrap: $('#layerMenuWrap'),
     encoderBadge: $('#encoderBadge'),
     exportBtn: $('#exportBtn'),
     bgDropzone: $('#bgDropzone'),
@@ -343,6 +351,7 @@
     startMotionCanvasLoop();
     loadTikTokStatus();
     generateTikTokHashtags(false);
+    updateExportSettingsLabel();
 
     // Observe viewport resizes for accurate 16:9 / 9:16 scaling
     const ro = new ResizeObserver(() => {
@@ -972,10 +981,27 @@
     $$('.layer-pill').forEach((btn) =>
       btn.classList.toggle('is-selected', btn.dataset.selectLayer === layerName)
     );
+    if (dom.layerMenuCurrent) {
+      dom.layerMenuCurrent.textContent = LAYER_LABELS[layerName] || layerName;
+    }
+    if (dom.layerMenuPopover) {
+      dom.layerMenuPopover.classList.add('hidden');
+      if (dom.layerMenuBtn) dom.layerMenuBtn.setAttribute('aria-expanded', 'false');
+    }
     [dom.elTitle, dom.elLyrics, dom.elTracklist, dom.elChannelName, dom.elLogo].forEach((el) =>
       el.classList.toggle('is-selected', el.dataset.layer === layerName)
     );
     syncInspectorToSelected();
+  }
+
+  function updateExportSettingsLabel() {
+    if (!dom.exportSettingsLabel) return;
+    const resMap = { '2160p': '4K', '1440p': '2K', '1080p': '1080p', '720p': '720p' };
+    const qMap = { balanced: 'Nhanh', high: 'Cao', ultra: 'Siêu nét' };
+    const r = resMap[state.resolution] || state.resolution;
+    const f = `${state.fps || 30}fps`;
+    const q = qMap[state.quality] || 'Cao';
+    dom.exportSettingsLabel.textContent = `${r} · ${f} · ${q}`;
   }
 
   function syncInspectorToSelected() {
@@ -1686,12 +1712,14 @@
     dom.resolutionSelect.addEventListener('change', (e) => {
       state.resolution = e.target.value;
       updateFrameSize();
+      updateExportSettingsLabel();
       scheduleSaveSession();
     });
 
     if (dom.fpsSelect) {
       dom.fpsSelect.addEventListener('change', (e) => {
         state.fps = Number(e.target.value) || 30;
+        updateExportSettingsLabel();
         scheduleSaveSession();
       });
     }
@@ -1699,9 +1727,41 @@
     if (dom.qualitySelect) {
       dom.qualitySelect.addEventListener('change', (e) => {
         state.quality = e.target.value;
+        updateExportSettingsLabel();
         scheduleSaveSession();
       });
     }
+
+    if (dom.exportSettingsBtn && dom.exportSettingsPopover) {
+      dom.exportSettingsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = !dom.exportSettingsPopover.classList.contains('hidden');
+        dom.exportSettingsPopover.classList.toggle('hidden', isOpen);
+        dom.exportSettingsBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+        if (dom.layerMenuPopover) dom.layerMenuPopover.classList.add('hidden');
+      });
+    }
+
+    if (dom.layerMenuBtn && dom.layerMenuPopover) {
+      dom.layerMenuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = !dom.layerMenuPopover.classList.contains('hidden');
+        dom.layerMenuPopover.classList.toggle('hidden', isOpen);
+        dom.layerMenuBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+        if (dom.exportSettingsPopover) dom.exportSettingsPopover.classList.add('hidden');
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      if (dom.exportSettingsPopover && dom.exportSettingsWrap && !dom.exportSettingsWrap.contains(e.target)) {
+        dom.exportSettingsPopover.classList.add('hidden');
+        if (dom.exportSettingsBtn) dom.exportSettingsBtn.setAttribute('aria-expanded', 'false');
+      }
+      if (dom.layerMenuPopover && dom.layerMenuWrap && !dom.layerMenuWrap.contains(e.target)) {
+        dom.layerMenuPopover.classList.add('hidden');
+        if (dom.layerMenuBtn) dom.layerMenuBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
 
     if (dom.newSessionBtn) {
       dom.newSessionBtn.addEventListener('click', async () => {

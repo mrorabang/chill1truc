@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=8" />
+  <link rel="stylesheet" href="/static/styles.css?v=9" />
 </head>
 <body>
   <div class="studio-shell">
@@ -34,23 +34,43 @@
       </div>
 
       <div class="bar-actions">
-        <select id="resolutionSelect" class="compact-select" aria-label="Độ phân giải">
-          <option value="2160p">4K 2160p</option>
-          <option value="1440p">2K 1440p</option>
-          <option value="1080p" selected>Full HD 1080p</option>
-          <option value="720p">HD 720p</option>
-        </select>
-        <select id="fpsSelect" class="compact-select" aria-label="Tốc độ khung hình (FPS)" title="Tốc độ khung hình">
-          <option value="24">24 fps</option>
-          <option value="30" selected>30 fps</option>
-          <option value="60">60 fps</option>
-        </select>
-        <select id="qualitySelect" class="compact-select" aria-label="Chất lượng xuất video" title="Chất lượng mã hóa">
-          <option value="balanced">Nhanh</option>
-          <option value="high" selected>Cao</option>
-          <option value="ultra">Siêu nét</option>
-        </select>
-        <span id="encoderBadge" class="encoder-pill" title="Bộ mã hóa video">Đang kiểm tra GPU</span>
+        <div class="popover-anchor" id="exportSettingsWrap">
+          <button type="button" id="exportSettingsBtn" class="btn-ghost btn-export-cfg" aria-haspopup="true" aria-expanded="false" title="Cài đặt độ phân giải, FPS và chất lượng xuất">
+            <span id="exportSettingsLabel">1080p · 30fps · Cao</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div id="exportSettingsPopover" class="studio-popover hidden" role="dialog" aria-label="Cài đặt xuất video">
+            <div class="popover-row">
+              <label for="resolutionSelect">Độ phân giải</label>
+              <select id="resolutionSelect" class="compact-select" aria-label="Độ phân giải">
+                <option value="2160p">4K 2160p</option>
+                <option value="1440p">2K 1440p</option>
+                <option value="1080p" selected>Full HD 1080p</option>
+                <option value="720p">HD 720p</option>
+              </select>
+            </div>
+            <div class="popover-row">
+              <label for="fpsSelect">Khung hình (FPS)</label>
+              <select id="fpsSelect" class="compact-select" aria-label="Tốc độ khung hình (FPS)">
+                <option value="24">24 fps</option>
+                <option value="30" selected>30 fps</option>
+                <option value="60">60 fps</option>
+              </select>
+            </div>
+            <div class="popover-row">
+              <label for="qualitySelect">Chất lượng</label>
+              <select id="qualitySelect" class="compact-select" aria-label="Chất lượng xuất video">
+                <option value="balanced">Nhanh</option>
+                <option value="high" selected>Cao</option>
+                <option value="ultra">Siêu nét</option>
+              </select>
+            </div>
+            <div class="popover-foot">
+              <span class="popover-foot-label">Bộ mã hóa:</span>
+              <span id="encoderBadge" class="encoder-pill" title="Bộ mã hóa video">Đang kiểm tra GPU</span>
+            </div>
+          </div>
+        </div>
         <button type="button" id="tiktokModalBtn" class="btn-ghost btn-tiktok" title="Liên kết TikTok Developer & gửi video lên Inbox">
           <span id="tiktokStatusDot" class="tiktok-dot"></span>
           TikTok Inbox
@@ -363,14 +383,20 @@
 
       <!-- RIGHT LIVE STAGE: Interactive Drag & Drop Demo -->
       <section class="preview-stage" aria-label="Màn hình xem thử và chỉnh vị trí trực tiếp">
-        <!-- Stage Top Bar: Quick Layer Selectors -->
+        <!-- Stage Top Bar: Compact Layer Dropdown & Actions -->
         <div class="stage-toolbar">
-          <div class="layer-pills" role="group" aria-label="Chọn thành phần để chỉnh">
-            <button type="button" class="layer-pill is-selected" data-select-layer="title">Tiêu đề bài</button>
-            <button type="button" class="layer-pill" data-select-layer="lyrics">Lyrics</button>
-            <button type="button" class="layer-pill" data-select-layer="tracklist">Danh sách bài</button>
-            <button type="button" class="layer-pill" data-select-layer="channelName">Tên kênh</button>
-            <button type="button" class="layer-pill" data-select-layer="logo">Logo PNG</button>
+          <div class="popover-anchor" id="layerMenuWrap">
+            <button type="button" id="layerMenuBtn" class="layer-dropdown-btn" aria-haspopup="true" aria-expanded="false">
+              <span>Layer: <strong id="layerMenuCurrent">Tiêu đề bài</strong></span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="layerMenuPopover" class="studio-popover studio-popover--layers hidden" role="menu" aria-label="Chọn thành phần để chỉnh">
+              <button type="button" class="layer-pill is-selected" data-select-layer="title">Tiêu đề bài</button>
+              <button type="button" class="layer-pill" data-select-layer="lyrics">Lyrics</button>
+              <button type="button" class="layer-pill" data-select-layer="tracklist">Danh sách bài</button>
+              <button type="button" class="layer-pill" data-select-layer="channelName">Tên kênh</button>
+              <button type="button" class="layer-pill" data-select-layer="logo">Logo PNG</button>
+            </div>
           </div>
           <div class="stage-meta">
             <span id="stageDimLabel">1920 × 1080</span>
@@ -723,6 +749,6 @@
   <!-- Toast notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app.js?v=9"></script>
 </body>
 </html>
