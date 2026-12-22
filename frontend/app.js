@@ -1396,7 +1396,6 @@
       dom.normalizeAudioToggle.checked = state.normalizeAudio;
       dom.tracklistToggle.checked = Boolean(state.layers.tracklist.enabled);
       dom.lyricsToggle.checked = Boolean(state.layers.lyrics.enabled);
-      dom.lyricsControls.classList.toggle('is-collapsed', !state.layers.lyrics.enabled);
       if (dom.hashtagMoodSelect) dom.hashtagMoodSelect.value = state.hashtagMood;
       if (dom.hashtagDensitySelect) dom.hashtagDensitySelect.value = state.hashtagDensity;
       if (dom.hashtagContextInput) dom.hashtagContextInput.value = state.hashtagContext;
@@ -1831,11 +1830,6 @@
       });
     });
 
-    // Keep Lyrics collapse arrow synced when switch toggles
-    dom.lyricsToggle.addEventListener('change', (e) => {
-      setSectionCollapsed('lyricsControls', !e.target.checked);
-    });
-
     dom.bgBlurSlider.addEventListener('input', (e) => {
       const v = Number(e.target.value);
       state.backgroundBlur = v;
@@ -1872,7 +1866,6 @@
         state.layers[layer].enabled = false;
         if (layer === 'lyrics') {
           dom.lyricsToggle.checked = false;
-          dom.lyricsControls.classList.add('is-collapsed');
         } else if (layer === 'tracklist') {
           dom.tracklistToggle.checked = false;
         } else if (layer === 'logo') {
@@ -1891,7 +1884,6 @@
     dom.lyricsToggle.addEventListener('change', (e) => {
       const on = e.target.checked;
       state.layers.lyrics.enabled = on;
-      dom.lyricsControls.classList.toggle('is-collapsed', !on);
       if (on) selectLayer('lyrics');
       updatePreviewContent();
     });

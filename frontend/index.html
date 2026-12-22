@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=6" />
+  <link rel="stylesheet" href="/static/styles.css?v=7" />
 </head>
 <body>
   <div class="studio-shell">
@@ -90,25 +90,24 @@
           </label>
         </section>
 
-        <!-- Section: Unified Effects (Horizontal Nav Tabs: Color Filter | Motion Particles) -->
-        <section class="console-section">
+        <!-- Section: Unified Effects (Collapsed header -> Nav tabs inside) -->
+        <section class="console-section console-section--compact">
           <div class="section-head section-head--collapsible" data-collapse-trigger="fxCollapseBody">
             <div class="section-title-group">
-              <button type="button" class="collapse-arrow-btn" data-collapse-btn="fxCollapseBody" aria-expanded="true" aria-label="Thu gọn/mở rộng Hiệu ứng">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              <button type="button" class="collapse-arrow-btn is-collapsed" data-collapse-btn="fxCollapseBody" aria-expanded="false" aria-label="Thu gọn/mở rộng Hiệu ứng">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <h2>Hiệu ứng &amp; Bộ lọc</h2>
             </div>
-            <div class="fx-nav-tabs" role="tablist" aria-label="Chuyển loại hiệu ứng">
-              <button type="button" class="fx-nav-tab is-active" data-fx-tab="color" role="tab" aria-selected="true">Bộ lọc màu</button>
-              <button type="button" class="fx-nav-tab" data-fx-tab="motion" role="tab" aria-selected="false">
-                Hiệu ứng động
-                <span id="motionActiveDot" class="tab-active-dot hidden"></span>
-              </button>
-            </div>
+            <span id="motionActiveDot" class="tab-active-dot hidden" title="Đang bật hiệu ứng động"></span>
           </div>
 
-          <div id="fxCollapseBody" class="collapsible-body">
+          <div id="fxCollapseBody" class="collapsible-body is-collapsed">
+            <div class="fx-nav-tabs fx-nav-tabs--full" role="tablist" aria-label="Chuyển loại hiệu ứng">
+              <button type="button" class="fx-nav-tab is-active" data-fx-tab="color" role="tab" aria-selected="true">Bộ lọc màu</button>
+              <button type="button" class="fx-nav-tab" data-fx-tab="motion" role="tab" aria-selected="false">Hiệu ứng động</button>
+            </div>
+
             <!-- Tab Pane 1: Color Filters -->
             <div id="fxPaneColor" class="fx-tab-pane">
               <div id="effectGrid" class="effect-grid" role="radiogroup" aria-label="Chọn bộ lọc màu">
@@ -149,25 +148,24 @@
           </div>
         </section>
 
-        <!-- Section: Lyrics (Collapsible) -->
-        <section class="console-section">
+        <!-- Section: Lyrics (Minimal Header -> Controls inside) -->
+        <section class="console-section console-section--compact">
           <div class="section-head section-head--collapsible" data-collapse-trigger="lyricsControls">
             <div class="section-title-group">
               <button type="button" class="collapse-arrow-btn is-collapsed" data-collapse-btn="lyricsControls" aria-expanded="false" aria-label="Thu gọn/mở rộng Lời bài hát">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <h2>Lời bài hát (Lyrics)</h2>
             </div>
-            <label class="switch" data-stop-collapse>
-              <input id="lyricsToggle" type="checkbox" />
-              <span class="switch-track"></span>
-              <span class="switch-text">Hiển thị</span>
-            </label>
           </div>
 
           <div id="lyricsControls" class="collapsible-body is-collapsed">
             <div class="lyrics-mode-row">
-              <span class="field-hint">Áp dụng cho:</span>
+              <label class="switch">
+                <input id="lyricsToggle" type="checkbox" />
+                <span class="switch-track"></span>
+                <span class="switch-text">Hiển thị lời</span>
+              </label>
               <div class="mini-tabs" role="group">
                 <button type="button" class="mini-tab is-active" data-lyrics-scope="track">Bài đang chọn</button>
                 <button type="button" class="mini-tab" data-lyrics-scope="global">Chung toàn video</button>
@@ -183,26 +181,26 @@
           </div>
         </section>
 
-        <!-- Section: Playlist (Collapsible) -->
-        <section class="console-section console-section--tracks">
+        <!-- Section: Playlist (Minimal Header -> Actions & Table inside) -->
+        <section class="console-section console-section--compact console-section--tracks">
           <div class="section-head section-head--collapsible" data-collapse-trigger="playlistCollapseBody">
             <div class="section-title-group">
-              <button type="button" class="collapse-arrow-btn" data-collapse-btn="playlistCollapseBody" aria-expanded="true" aria-label="Thu gọn/mở rộng Danh sách nhạc">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              <button type="button" class="collapse-arrow-btn is-collapsed" data-collapse-btn="playlistCollapseBody" aria-expanded="false" aria-label="Thu gọn/mở rộng Danh sách nhạc">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <h2>Danh sách nhạc</h2>
             </div>
-            <div class="track-head-actions" data-stop-collapse>
-              <span id="playlistSummary" class="status-note">0 bài</span>
+            <span id="playlistSummary" class="status-note">0 bài</span>
+          </div>
+
+          <div id="playlistCollapseBody" class="collapsible-body is-collapsed">
+            <div class="playlist-inner-actions">
               <label class="btn-ghost btn-sm" for="bulkAudioInput">
                 Thêm nhiều file
                 <input id="bulkAudioInput" type="file" accept="audio/*" multiple hidden />
               </label>
               <button type="button" id="addRowBtn" class="btn-ghost btn-sm">Thêm dòng</button>
             </div>
-          </div>
-
-          <div id="playlistCollapseBody" class="collapsible-body">
 
           <div class="yt-import-bar">
             <input
@@ -289,11 +287,11 @@
         </section>
 
         <!-- Section: TikTok Viral Hashtag & Caption Generator (Collapsible) -->
-        <section class="console-section hashtag-section" aria-label="Tạo Hashtag và Caption TikTok">
+        <section class="console-section console-section--compact hashtag-section" aria-label="Tạo Hashtag và Caption TikTok">
           <div class="section-head section-head--collapsible" data-collapse-trigger="hashtagCollapseBody">
             <div class="section-title-group">
               <button type="button" class="collapse-arrow-btn is-collapsed" data-collapse-btn="hashtagCollapseBody" aria-expanded="false" aria-label="Thu gọn/mở rộng Hashtag TikTok">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
               <h2>Hashtag &amp; Caption TikTok</h2>
             </div>
@@ -725,6 +723,6 @@
   <!-- Toast notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>
