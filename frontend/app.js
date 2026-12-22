@@ -197,11 +197,35 @@
     renderResultBox: $('#renderResultBox'),
     resultVideoPlayer: $('#resultVideoPlayer'),
     downloadVideoLink: $('#downloadVideoLink'),
+    sendToTiktokBtn: $('#sendToTiktokBtn'),
     copyTimestampsBtn: $('#copyTimestampsBtn'),
     timestampsOutput: $('#timestampsOutput'),
     renderErrorBox: $('#renderErrorBox'),
     renderRunningFoot: $('#renderRunningFoot'),
     cancelRenderBtn: $('#cancelRenderBtn'),
+    tiktokModalBtn: $('#tiktokModalBtn'),
+    tiktokStatusDot: $('#tiktokStatusDot'),
+    tiktokModal: $('#tiktokModal'),
+    closeTiktokModalBtn: $('#closeTiktokModalBtn'),
+    tiktokConnBadge: $('#tiktokConnBadge'),
+    tiktokDisconnectBtn: $('#tiktokDisconnectBtn'),
+    tiktokClientKey: $('#tiktokClientKey'),
+    tiktokClientSecret: $('#tiktokClientSecret'),
+    tiktokRedirectUri: $('#tiktokRedirectUri'),
+    copyTiktokRedirectBtn: $('#copyTiktokRedirectBtn'),
+    tiktokSaveConfigBtn: $('#tiktokSaveConfigBtn'),
+    tiktokConnectBtn: $('#tiktokConnectBtn'),
+    tiktokManualCode: $('#tiktokManualCode'),
+    tiktokExchangeCodeBtn: $('#tiktokExchangeCodeBtn'),
+    tiktokRefreshVideosBtn: $('#tiktokRefreshVideosBtn'),
+    tiktokVideoSelect: $('#tiktokVideoSelect'),
+    tiktokUploadProgressWrap: $('#tiktokUploadProgressWrap'),
+    tiktokProgressFill: $('#tiktokProgressFill'),
+    tiktokUploadStatusMsg: $('#tiktokUploadStatusMsg'),
+    tiktokUploadPercent: $('#tiktokUploadPercent'),
+    tiktokUploadError: $('#tiktokUploadError'),
+    tiktokUploadSuccess: $('#tiktokUploadSuccess'),
+    tiktokStartUploadBtn: $('#tiktokStartUploadBtn'),
     toast: $('#toast'),
   };
 
@@ -301,6 +325,7 @@
     updatePreviewAll();
     rebuildMotionParticles();
     startMotionCanvasLoop();
+    loadTikTokStatus();
 
     // Observe viewport resizes for accurate 16:9 / 9:16 scaling
     const ro = new ResizeObserver(() => {
@@ -1588,6 +1613,7 @@
           dom.resultVideoPlayer.src = job.outputVideoUrl;
           dom.downloadVideoLink.href = job.outputVideoUrl;
           dom.downloadVideoLink.download = job.outputFileName || 'chill_1_truc.mp4';
+          state.lastOutputFileName = job.outputFileName || null;
           dom.timestampsOutput.value = job.timestampsText || '';
         } else if (job.status === 'failed') {
           showRenderError(job.error || job.message || 'Lỗi không xác định.');
@@ -2484,6 +2510,276 @@
         dom.trimApplyBtn.textContent = oldText;
       }
     });
+
+    // =========================================================================
+    // TikTok Developer & Inbox Upload Modal Events
+    // =========================================================================
+    if (dom.tiktokModalBtn) {
+      dom.tiktokModalBtn.addEventListener('click', () => openTikTokModal());
+    }
+    if (dom.sendToTiktokBtn) {
+      dom.sendToTiktokBtn.addEventListener('click', async () => {
+        dom.renderModal.classList.add('hidden');
+        await openTikTokModal(state.lastOutputFileName);
+        if (state.tiktokConnected && state.lastOutputFileName) {
+          startTikTokInboxUpload();
+        }
+      });
+    }
+    if (dom.closeTiktokModalBtn) {
+      dom.closeTiktokModalBtn.addEventListener('click', () => {
+        dom.tiktokModal.classList.add('hidden');
+      });
+    }
+    if (dom.tiktokModal) {
+      dom.tiktokModal.addEventListener('click', (e) => {
+        if (e.target === dom.tiktokModal) dom.tiktokModal.classList.add('hidden');
+      });
+    }
+    if (dom.copyTiktokRedirectBtn) {
+      dom.copyTiktokRedirectBtn.addEventListener('click', async () => {
+        const val = dom.tiktokRedirectUri.value.trim();
+        if (!val) return;
+        try {
+          await navigator.clipboard.writeText(val);
+          showToast('Đã sao chép Redirect URI.');
+        } catch {
+          showToast('Không thể sao chép tự động.', true);
+        }
+      });
+    }
+    if (dom.tiktokSaveConfigBtn) {
+      dom.tiktokSaveConfigBtn.addEventListener('click', async () => {
+        await saveTikTokConfig(true);
+      });
+    }
+    if (dom.tiktokConnectBtn) {
+      dom.tiktokConnectBtn.addEventListener('click', async () => {
+        const ok = await saveTikTokConfig(false);
+        if (!ok) return;
+        try {
+          const res = await fetch('/api/tiktok/auth-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ redirectUri: dom.tiktokRedirectUri.value.trim() }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || 'Không tạo được link đăng nhập TikTok.');
+          window.open(data.authUrl, 'tiktok_oauth_popup', 'width=560,height=720');
+          showToast('Đã mở cửa sổ đăng nhập TikTok. Hãy xác nhận quyền video.upload.');
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    }
+    if (dom.tiktokExchangeCodeBtn) {
+      dom.tiktokExchangeCodeBtn.addEventListener('click', async () => {
+        const codeOrUrl = dom.tiktokManualCode.value.trim();
+        if (!codeOrUrl) {
+          showToast('Hãy dán link callback hoặc mã code.', true);
+          return;
+        }
+        try {
+          const res = await fetch('/api/tiktok/exchange', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ codeOrUrl }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || 'Đổi token thất bại.');
+          dom.tiktokManualCode.value = '';
+          applyTikTokStatusUI(data);
+          showToast('Đã kết nối tài khoản TikTok thành công!');
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    }
+    if (dom.tiktokDisconnectBtn) {
+      dom.tiktokDisconnectBtn.addEventListener('click', async () => {
+        try {
+          const res = await fetch('/api/tiktok/disconnect', { method: 'POST' });
+          const data = await res.json();
+          applyTikTokStatusUI(data);
+          showToast('Đã ngắt kết nối tài khoản TikTok.');
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    }
+    if (dom.tiktokRefreshVideosBtn) {
+      dom.tiktokRefreshVideosBtn.addEventListener('click', () => loadTikTokStatus());
+    }
+    if (dom.tiktokStartUploadBtn) {
+      dom.tiktokStartUploadBtn.addEventListener('click', startTikTokInboxUpload);
+    }
+
+    window.addEventListener('message', (ev) => {
+      const msg = ev.data;
+      if (!msg || msg.type !== 'tiktok_auth_done') return;
+      if (msg.ok) {
+        if (msg.status) applyTikTokStatusUI(msg.status);
+        else loadTikTokStatus();
+        showToast('Đã kết nối tài khoản TikTok thành công!');
+      } else {
+        showToast(msg.error || 'Kết nối TikTok thất bại.', true);
+      }
+    });
+  }
+
+  let tiktokUploadPollTimer = null;
+
+  function applyTikTokStatusUI(data, preselectFileName = null) {
+    if (!data) return;
+    const connected = Boolean(data.connected);
+    state.tiktokConnected = connected;
+    if (dom.tiktokStatusDot) dom.tiktokStatusDot.classList.toggle('is-connected', connected);
+    if (dom.tiktokConnBadge) {
+      dom.tiktokConnBadge.classList.toggle('is-connected', connected);
+      const label = connected
+        ? data.displayName
+          ? `Đã kết nối · ${data.displayName}`
+          : 'Đã kết nối TikTok'
+        : 'Chưa kết nối';
+      dom.tiktokConnBadge.textContent = label;
+    }
+    if (dom.tiktokDisconnectBtn) {
+      dom.tiktokDisconnectBtn.classList.toggle('hidden', !connected);
+    }
+    if (dom.tiktokClientKey && data.clientKey && !dom.tiktokClientKey.value) {
+      dom.tiktokClientKey.value = data.clientKey;
+    }
+    if (dom.tiktokClientSecret) {
+      dom.tiktokClientSecret.placeholder = data.hasSecret
+        ? 'Đã lưu Client Secret (để trống nếu không đổi)'
+        : 'Nhập Client Secret từ TikTok Dev Portal';
+    }
+    if (dom.tiktokRedirectUri) {
+      if (data.redirectUri) {
+        dom.tiktokRedirectUri.value = data.redirectUri;
+      } else if (!dom.tiktokRedirectUri.value) {
+        dom.tiktokRedirectUri.value = `${window.location.origin}/api/tiktok/callback`;
+      }
+    }
+    if (dom.tiktokVideoSelect && Array.isArray(data.outputs)) {
+      const prev = preselectFileName || dom.tiktokVideoSelect.value;
+      if (!data.outputs.length) {
+        dom.tiktokVideoSelect.innerHTML = '<option value="">-- Chưa có video MP4 nào trong outputs --</option>';
+      } else {
+        dom.tiktokVideoSelect.innerHTML = data.outputs
+          .map((item) => `<option value="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)} (${item.sizeMB} MB)</option>`)
+          .join('');
+        if (prev && data.outputs.some((o) => o.fileName === prev)) {
+          dom.tiktokVideoSelect.value = prev;
+        }
+      }
+    }
+  }
+
+  async function loadTikTokStatus(preselectFileName = null) {
+    try {
+      const res = await fetch('/api/tiktok/status');
+      if (!res.ok) return;
+      const data = await res.json();
+      applyTikTokStatusUI(data, preselectFileName);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function openTikTokModal(preselectFileName = null) {
+    if (!dom.tiktokModal) return;
+    dom.tiktokUploadError.classList.add('hidden');
+    dom.tiktokUploadSuccess.classList.add('hidden');
+    dom.tiktokModal.classList.remove('hidden');
+    await loadTikTokStatus(preselectFileName);
+  }
+
+  async function saveTikTokConfig(showNotify = true) {
+    const clientKey = dom.tiktokClientKey.value.trim();
+    const clientSecret = dom.tiktokClientSecret.value.trim();
+    const redirectUri = dom.tiktokRedirectUri.value.trim();
+    if (!clientKey) {
+      showToast('Hãy nhập Client Key trước.', true);
+      return false;
+    }
+    try {
+      const res = await fetch('/api/tiktok/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientKey, clientSecret, redirectUri }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Lưu cấu hình thất bại.');
+      dom.tiktokClientSecret.value = '';
+      applyTikTokStatusUI(data);
+      if (showNotify) showToast('Đã lưu cấu hình TikTok Developer.');
+      return true;
+    } catch (err) {
+      showToast(err.message, true);
+      return false;
+    }
+  }
+
+  async function startTikTokInboxUpload() {
+    const fileName = dom.tiktokVideoSelect ? dom.tiktokVideoSelect.value : '';
+    if (!fileName) {
+      showToast('Hãy chọn 1 video MP4 đã xuất trước khi gửi.', true);
+      return;
+    }
+    dom.tiktokUploadError.classList.add('hidden');
+    dom.tiktokUploadSuccess.classList.add('hidden');
+    dom.tiktokUploadProgressWrap.classList.remove('hidden');
+    dom.tiktokProgressFill.style.width = '5%';
+    dom.tiktokUploadPercent.textContent = '5%';
+    dom.tiktokUploadStatusMsg.textContent = 'Đang khởi tạo gửi lên TikTok Inbox...';
+    dom.tiktokStartUploadBtn.disabled = true;
+
+    try {
+      const res = await fetch('/api/tiktok/upload-inbox', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fileName }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Không khởi tạo được tiến trình gửi TikTok.');
+
+      const uploadId = data.uploadId;
+      clearInterval(tiktokUploadPollTimer);
+      tiktokUploadPollTimer = setInterval(async () => {
+        try {
+          const stRes = await fetch(`/api/tiktok/upload/${uploadId}`);
+          const st = await stRes.json();
+          if (!stRes.ok) throw new Error(st.detail || 'Lỗi kiểm tra tiến trình.');
+
+          dom.tiktokProgressFill.style.width = `${st.percent || 0}%`;
+          dom.tiktokUploadPercent.textContent = `${Math.round(st.percent || 0)}%`;
+          dom.tiktokUploadStatusMsg.textContent = st.message || '';
+
+          if (st.status === 'completed') {
+            clearInterval(tiktokUploadPollTimer);
+            dom.tiktokStartUploadBtn.disabled = false;
+            dom.tiktokUploadSuccess.textContent = st.message;
+            dom.tiktokUploadSuccess.classList.remove('hidden');
+            showToast('Đã gửi video vào Hộp thư đến TikTok!');
+          } else if (st.status === 'failed') {
+            clearInterval(tiktokUploadPollTimer);
+            dom.tiktokStartUploadBtn.disabled = false;
+            dom.tiktokUploadError.textContent = st.error || st.message || 'Gửi thất bại.';
+            dom.tiktokUploadError.classList.remove('hidden');
+          }
+        } catch (pollErr) {
+          clearInterval(tiktokUploadPollTimer);
+          dom.tiktokStartUploadBtn.disabled = false;
+          dom.tiktokUploadError.textContent = pollErr.message;
+          dom.tiktokUploadError.classList.remove('hidden');
+        }
+      }, 900);
+    } catch (err) {
+      dom.tiktokStartUploadBtn.disabled = false;
+      dom.tiktokUploadError.textContent = err.message;
+      dom.tiktokUploadError.classList.remove('hidden');
+    }
   }
 
   init();

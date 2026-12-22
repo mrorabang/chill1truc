@@ -12,7 +12,7 @@ from typing import Dict, List, Optional
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -28,6 +28,7 @@ from engine.presets import (
     STORAGE_DIR,
     UPLOADS_DIR,
 )
+from engine import tiktok_client
 from engine.video_builder import (
     RenderJobState,
     check_nvenc_available,
@@ -614,3 +615,136 @@ def download_output(file_name: str):
     if not path.exists() or not path.is_file():
         raise HTTPException(status_code=404, detail="Không tìm thấy video đầu ra.")
     return FileResponse(path, filename=clean, media_type="video/mp4")
+
+
+# =========================================================================
+# TikTok Developer OAuth & Inbox Upload API
+# =========================================================================
+_TIKTOK_UPLOADS: Dict[str, tiktok_client.TikTokUploadJob] = {}
+_TIKTOK_UPLOADS_LOCK = threading.Lock()
+
+
+class TikTokConfigRequest(BaseModel):
+    clientKey: str = ""
+    clientSecret: str = ""
+    redirectUri: str = ""
+
+
+class TikTokAuthUrlRequest(BaseModel):
+    redirectUri: Optional[str] = None
+
+
+class TikTokExchangeRequest(BaseModel):
+    codeOrUrl: str
+    state: Optional[str] = None
+
+
+class TikTokUploadRequest(BaseModel):
+    fileName: str
+
+
+@app.get("/api/tiktok/status")
+def tiktok_status():
+    return tiktok_client.get_public_status()
+
+
+@app.post("/api/tiktok/config")
+def tiktok_save_config(req: TikTokConfigRequest):
+    return tiktok_client.save_config(req.clientKey, req.clientSecret, req.redirectUri)
+
+
+@app.post("/api/tiktok/auth-url")
+def tiktok_auth_url(req: TikTokAuthUrlRequest):
+    try:
+        url, state = tiktok_client.create_auth_url(req.redirectUri)
+        return {"authUrl": url, "state": state}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/tiktok/callback", response_class=HTMLResponse)
+def tiktok_oauth_callback(
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+    error_description: Optional[str] = None,
+):
+    if error:
+        msg = error_description or error
+        payload = json.dumps({"type": "tiktok_auth_done", "ok": False, "error": msg}, ensure_ascii=False)
+        return HTMLResponse(
+            f"""<!doctype html><html lang="vi"><body style="background:#0f0f13;color:#f5f5f7;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0">
+            <div style="text-align:center;max-width:420px;padding:24px">
+              <h3 style="color:#ff5c8a">Kết nối TikTok thất bại</h3>
+              <p>{msg}</p>
+              <script>try{{window.opener&&window.opener.postMessage({payload},'*');}}catch(e){{}}</script>
+            </div></body></html>""",
+            status_code=200,
+        )
+
+    if not code:
+        raise HTTPException(status_code=400, detail="Thiếu mã code từ TikTok.")
+
+    try:
+        st = tiktok_client.exchange_code(code, state)
+        payload = json.dumps({"type": "tiktok_auth_done", "ok": True, "status": st}, ensure_ascii=False)
+        return HTMLResponse(
+            f"""<!doctype html><html lang="vi"><body style="background:#0f0f13;color:#f5f5f7;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0">
+            <div style="text-align:center;max-width:420px;padding:24px">
+              <h3 style="color:#4ade80">Đã kết nối TikTok thành công!</h3>
+              <p>Cửa sổ này sẽ tự đóng sau 1 giây...</p>
+              <script>try{{window.opener&&window.opener.postMessage({payload},'*');}}catch(e){{}}setTimeout(()=>window.close(),900);</script>
+            </div></body></html>""",
+            status_code=200,
+        )
+    except Exception as exc:
+        msg = str(exc)
+        payload = json.dumps({"type": "tiktok_auth_done", "ok": False, "error": msg}, ensure_ascii=False)
+        return HTMLResponse(
+            f"""<!doctype html><html lang="vi"><body style="background:#0f0f13;color:#f5f5f7;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0">
+            <div style="text-align:center;max-width:440px;padding:24px">
+              <h3 style="color:#ff5c8a">Lỗi đổi Token TikTok</h3>
+              <p>{msg}</p>
+              <script>try{{window.opener&&window.opener.postMessage({payload},'*');}}catch(e){{}}</script>
+            </div></body></html>""",
+            status_code=200,
+        )
+
+
+@app.post("/api/tiktok/exchange")
+def tiktok_manual_exchange(req: TikTokExchangeRequest):
+    try:
+        return tiktok_client.exchange_code(req.codeOrUrl, req.state)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/tiktok/disconnect")
+def tiktok_disconnect():
+    return tiktok_client.disconnect()
+
+
+@app.post("/api/tiktok/upload-inbox")
+def tiktok_upload_inbox(req: TikTokUploadRequest):
+    clean = Path(req.fileName).name
+    video_path = OUTPUTS_DIR / clean
+    if not video_path.exists() or not video_path.is_file():
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy video: {clean}")
+
+    upload_id = uuid.uuid4().hex[:12]
+    job = tiktok_client.TikTokUploadJob(upload_id=upload_id, file_name=clean)
+    with _TIKTOK_UPLOADS_LOCK:
+        _TIKTOK_UPLOADS[upload_id] = job
+
+    worker = threading.Thread(target=tiktok_client.run_inbox_upload_job, args=(job, video_path), daemon=True)
+    worker.start()
+    return {"uploadId": upload_id}
+
+
+@app.get("/api/tiktok/upload/{upload_id}")
+def tiktok_upload_status(upload_id: str):
+    with _TIKTOK_UPLOADS_LOCK:
+        job = _TIKTOK_UPLOADS.get(upload_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tiến trình gửi TikTok.")
+    return job.to_dict()

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=3" />
+  <link rel="stylesheet" href="/static/styles.css?v=4" />
 </head>
 <body>
   <div class="studio-shell">
@@ -51,6 +51,10 @@
           <option value="ultra">Siêu nét</option>
         </select>
         <span id="encoderBadge" class="encoder-pill" title="Bộ mã hóa video">Đang kiểm tra GPU</span>
+        <button type="button" id="tiktokModalBtn" class="btn-ghost btn-tiktok" title="Liên kết TikTok Developer & gửi video lên Inbox">
+          <span id="tiktokStatusDot" class="tiktok-dot"></span>
+          TikTok Inbox
+        </button>
         <button type="button" id="exportBtn" class="btn-primary">
           Xuất video MP4
         </button>
@@ -447,6 +451,7 @@
           <video id="resultVideoPlayer" class="result-video" controls playsinline></video>
           <div class="result-actions">
             <a id="downloadVideoLink" class="btn-primary" href="#" download>Tải video MP4</a>
+            <button type="button" id="sendToTiktokBtn" class="btn-ghost btn-tiktok">Gửi lên TikTok Inbox</button>
             <button type="button" id="copyTimestampsBtn" class="btn-ghost">Sao chép Timestamps</button>
           </div>
           <label class="ts-label" for="timestampsOutput">Mốc thời gian cho mô tả YouTube / TikTok</label>
@@ -523,9 +528,103 @@
     </div>
   </div>
 
+  <!-- TikTok Developer & Inbox Upload Modal -->
+  <div id="tiktokModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tiktokModalTitle">
+    <div class="modal-panel modal-panel--tiktok">
+      <div class="modal-head">
+        <div class="tiktok-head-title">
+          <h3 id="tiktokModalTitle">Liên kết TikTok Developer &amp; Gửi Inbox</h3>
+          <span id="tiktokConnBadge" class="tiktok-badge">Chưa kết nối</span>
+        </div>
+        <button type="button" id="closeTiktokModalBtn" class="icon-btn" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body tiktok-body">
+        <!-- Section 1: OAuth Developer Config -->
+        <div class="tiktok-card">
+          <div class="tiktok-card-head">
+            <strong>1. Kết nối ứng dụng TikTok Developer</strong>
+            <button type="button" id="tiktokDisconnectBtn" class="btn-link hidden">Ngắt kết nối</button>
+          </div>
+          <p class="tiktok-hint">
+            Bật <strong>Content Posting API</strong> (quyền <code>video.upload</code>) trong TikTok for Developers, dán Redirect URI bên dưới vào app của bạn rồi kết nối.
+          </p>
+
+          <div class="tiktok-form-grid">
+            <div class="tiktok-field">
+              <label for="tiktokClientKey">Client Key</label>
+              <input id="tiktokClientKey" type="text" class="text-input" placeholder="awxxxxxxxxxxxxxx" autocomplete="off" />
+            </div>
+            <div class="tiktok-field">
+              <label for="tiktokClientSecret">Client Secret</label>
+              <input id="tiktokClientSecret" type="password" class="text-input" placeholder="Nhập Client Secret (đã lưu sẽ tự giữ)" autocomplete="off" />
+            </div>
+            <div class="tiktok-field tiktok-field--full">
+              <label for="tiktokRedirectUri">Redirect URI (khớp chính xác với TikTok Dev Portal)</label>
+              <div class="tiktok-uri-row">
+                <input id="tiktokRedirectUri" type="text" class="text-input" placeholder="https://your-domain/api/tiktok/callback" />
+                <button type="button" id="copyTiktokRedirectBtn" class="btn-ghost btn-sm">Chép</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tiktok-btn-row">
+            <button type="button" id="tiktokSaveConfigBtn" class="btn-ghost btn-sm">Lưu cấu hình</button>
+            <button type="button" id="tiktokConnectBtn" class="btn-primary btn-sm">Kết nối tài khoản TikTok</button>
+          </div>
+
+          <details class="tiktok-manual-box">
+            <summary>Trường hợp Redirect URI là domain ngoài: dán link callback / mã code thủ công</summary>
+            <div class="tiktok-uri-row" style="margin-top:8px">
+              <input id="tiktokManualCode" type="text" class="text-input" placeholder="Dán nguyên link ?code=...&state=... hoặc mã code" />
+              <button type="button" id="tiktokExchangeCodeBtn" class="btn-ghost btn-sm">Đổi Token</button>
+            </div>
+          </details>
+        </div>
+
+        <!-- Section 2: Upload rendered MP4 to TikTok Inbox -->
+        <div class="tiktok-card">
+          <div class="tiktok-card-head">
+            <strong>2. Gửi video đã xuất lên TikTok Inbox (Nháp)</strong>
+            <button type="button" id="tiktokRefreshVideosBtn" class="btn-link">Làm mới DS</button>
+          </div>
+          <p class="tiktok-hint">
+            Video sẽ gửi thẳng vào <strong>Hộp thư đến (Inbox)</strong> của tài khoản TikTok (dùng được ngay cả khi app đang ở chế độ Sandbox). Mở app TikTok trên điện thoại để thêm nhạc/caption và đăng.
+          </p>
+
+          <div class="tiktok-field">
+            <label for="tiktokVideoSelect">Chọn video MP4 đã xuất</label>
+            <select id="tiktokVideoSelect" class="compact-select tiktok-video-select">
+              <option value="">-- Chưa có video MP4 nào --</option>
+            </select>
+          </div>
+
+          <div id="tiktokUploadProgressWrap" class="tiktok-progress-wrap hidden">
+            <div class="progress-track">
+              <div id="tiktokProgressFill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="progress-meta">
+              <span id="tiktokUploadStatusMsg">Đang chuẩn bị...</span>
+              <span id="tiktokUploadPercent" class="mono-val">0%</span>
+            </div>
+          </div>
+
+          <div id="tiktokUploadError" class="error-box hidden"></div>
+          <div id="tiktokUploadSuccess" class="tiktok-success-box hidden"></div>
+
+          <div class="tiktok-btn-row" style="margin-top:12px">
+            <button type="button" id="tiktokStartUploadBtn" class="btn-primary">Gửi lên TikTok Inbox</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>

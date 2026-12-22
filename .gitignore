@@ -6,6 +6,7 @@ backend/storage/uploads/*
 backend/storage/outputs/*
 backend/storage/jobs/*
 backend/storage/last_session.json
+backend/storage/tiktok_auth.json
 .agents/
 *.log
 /*.mp4
