@@ -1991,3 +1991,98 @@ textarea:focus-visible,
   font-size: 12.5px;
   line-height: 1.45;
 }
+
+/* TikTok Hashtag & Caption Generator */
+.hashtag-controls-row {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.hashtag-topic-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.hashtag-topic-wrap label {
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+
+.hashtag-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+  margin-bottom: 6px;
+}
+
+.hashtag-tip {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.hashtag-caption-wrap,
+.hashtag-chips-wrap {
+  margin-bottom: 10px;
+}
+
+.hashtag-textarea {
+  width: 100%;
+  resize: vertical;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--studio-ground);
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  padding: 8px 10px;
+}
+
+.hashtag-textarea--tags {
+  margin-top: 8px;
+  color: #f9a8d4;
+  font-size: 12px;
+}
+
+.hashtag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hashtag-chip {
+  font-size: 11.5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 112, 166, 0.35);
+  background: rgba(255, 112, 166, 0.1);
+  color: #fbcfe8;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.hashtag-chip:hover {
+  border-color: rgba(255, 112, 166, 0.75);
+}
+
+.hashtag-chip.is-off {
+  opacity: 0.38;
+  text-decoration: line-through;
+  background: transparent;
+  border-color: var(--border-hairline);
+  color: var(--ink-muted);
+}
+
+.hashtag-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}

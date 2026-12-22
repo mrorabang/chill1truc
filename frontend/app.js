@@ -49,6 +49,9 @@
     lyricsScope: 'track', // 'track' | 'global'
     selectedLayer: 'title', // 'title' | 'lyrics' | 'tracklist'
     activeTrackIndex: 0,
+    hashtagMood: 'dem_khuya',
+    hashtagDensity: 'optimal',
+    hashtagContext: '',
     layers: structuredClone(DEFAULT_LAYOUT.youtube_16_9),
     tracks: [
       { id: cryptoId(), title: 'Tìm Em', fileName: null, originalName: null, url: null, duration: 0, lyrics: '', isSample: true },
@@ -226,6 +229,16 @@
     tiktokUploadError: $('#tiktokUploadError'),
     tiktokUploadSuccess: $('#tiktokUploadSuccess'),
     tiktokStartUploadBtn: $('#tiktokStartUploadBtn'),
+    hashtagCountBadge: $('#hashtagCountBadge'),
+    hashtagMoodSelect: $('#hashtagMoodSelect'),
+    hashtagDensitySelect: $('#hashtagDensitySelect'),
+    hashtagContextInput: $('#hashtagContextInput'),
+    shuffleHashtagBtn: $('#shuffleHashtagBtn'),
+    hashtagCaptionOut: $('#hashtagCaptionOut'),
+    hashtagChips: $('#hashtagChips'),
+    hashtagRawOut: $('#hashtagRawOut'),
+    copyHashtagsOnlyBtn: $('#copyHashtagsOnlyBtn'),
+    copyCaptionHashtagBtn: $('#copyCaptionHashtagBtn'),
     toast: $('#toast'),
   };
 
@@ -326,6 +339,7 @@
     rebuildMotionParticles();
     startMotionCanvasLoop();
     loadTikTokStatus();
+    generateTikTokHashtags(false);
 
     // Observe viewport resizes for accurate 16:9 / 9:16 scaling
     const ro = new ResizeObserver(() => {
@@ -1146,6 +1160,9 @@
       lyricsScope: state.lyricsScope,
       selectedLayer: state.selectedLayer,
       activeTrackIndex: state.activeTrackIndex,
+      hashtagMood: state.hashtagMood,
+      hashtagDensity: state.hashtagDensity,
+      hashtagContext: state.hashtagContext,
       layers: state.layers,
       tracks: state.tracks,
     };
@@ -1275,6 +1292,9 @@
       if (typeof saved.normalizeAudio === 'boolean') state.normalizeAudio = saved.normalizeAudio;
       if (saved.lyricsScope === 'track' || saved.lyricsScope === 'global') state.lyricsScope = saved.lyricsScope;
       if (typeof saved.selectedLayer === 'string') state.selectedLayer = saved.selectedLayer;
+      if (typeof saved.hashtagMood === 'string') state.hashtagMood = saved.hashtagMood;
+      if (typeof saved.hashtagDensity === 'string') state.hashtagDensity = saved.hashtagDensity;
+      if (typeof saved.hashtagContext === 'string') state.hashtagContext = saved.hashtagContext;
 
       if (saved.layers && typeof saved.layers === 'object') {
         const base = structuredClone(DEFAULT_LAYOUT[state.format]);
@@ -1371,6 +1391,9 @@
       dom.tracklistToggle.checked = Boolean(state.layers.tracklist.enabled);
       dom.lyricsToggle.checked = Boolean(state.layers.lyrics.enabled);
       dom.lyricsControls.classList.toggle('is-collapsed', !state.layers.lyrics.enabled);
+      if (dom.hashtagMoodSelect) dom.hashtagMoodSelect.value = state.hashtagMood;
+      if (dom.hashtagDensitySelect) dom.hashtagDensitySelect.value = state.hashtagDensity;
+      if (dom.hashtagContextInput) dom.hashtagContextInput.value = state.hashtagContext;
 
       applyBackgroundUI(state.background);
       loadActiveTrackAudio(false);
@@ -2614,6 +2637,71 @@
       dom.tiktokStartUploadBtn.addEventListener('click', startTikTokInboxUpload);
     }
 
+    // TikTok Hashtag & Caption Generator Events
+    if (dom.hashtagMoodSelect) {
+      dom.hashtagMoodSelect.addEventListener('change', (e) => {
+        state.hashtagMood = e.target.value;
+        generateTikTokHashtags(false);
+        scheduleSaveSession();
+      });
+    }
+    if (dom.hashtagDensitySelect) {
+      dom.hashtagDensitySelect.addEventListener('change', (e) => {
+        state.hashtagDensity = e.target.value;
+        generateTikTokHashtags(false);
+        scheduleSaveSession();
+      });
+    }
+    if (dom.hashtagContextInput) {
+      dom.hashtagContextInput.addEventListener('input', (e) => {
+        state.hashtagContext = e.target.value;
+        generateTikTokHashtags(false);
+        scheduleSaveSession();
+      });
+    }
+    if (dom.shuffleHashtagBtn) {
+      dom.shuffleHashtagBtn.addEventListener('click', () => {
+        generateTikTokHashtags(true);
+      });
+    }
+    if (dom.hashtagChips) {
+      dom.hashtagChips.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-tag-idx]');
+        if (!chip) return;
+        const idx = Number(chip.dataset.tagIdx);
+        if (generatedHashtags[idx]) {
+          generatedHashtags[idx].active = !generatedHashtags[idx].active;
+          renderHashtagChips();
+        }
+      });
+    }
+    if (dom.copyHashtagsOnlyBtn) {
+      dom.copyHashtagsOnlyBtn.addEventListener('click', async () => {
+        const txt = dom.hashtagRawOut ? dom.hashtagRawOut.value.trim() : '';
+        if (!txt) return;
+        try {
+          await navigator.clipboard.writeText(txt);
+          showToast('Đã sao chép bộ Hashtag TikTok!');
+        } catch {
+          showToast('Không sao chép tự động được.', true);
+        }
+      });
+    }
+    if (dom.copyCaptionHashtagBtn) {
+      dom.copyCaptionHashtagBtn.addEventListener('click', async () => {
+        const cap = dom.hashtagCaptionOut ? dom.hashtagCaptionOut.value.trim() : '';
+        const tags = dom.hashtagRawOut ? dom.hashtagRawOut.value.trim() : '';
+        const combined = [cap, tags].filter(Boolean).join('\n\n');
+        if (!combined) return;
+        try {
+          await navigator.clipboard.writeText(combined);
+          showToast('Đã sao chép Caption + Hashtag TikTok!');
+        } catch {
+          showToast('Không sao chép tự động được.', true);
+        }
+      });
+    }
+
     window.addEventListener('message', (ev) => {
       const msg = ev.data;
       if (!msg || msg.type !== 'tiktok_auth_done') return;
@@ -2780,6 +2868,243 @@
       dom.tiktokUploadError.textContent = err.message;
       dom.tiktokUploadError.classList.remove('hidden');
     }
+  }
+
+  // =========================================================================
+  // TikTok Viral Hashtag & Caption Generator
+  // =========================================================================
+  const HASHTAG_BANK = {
+    buon_suy: {
+      tags: ['#nhacbuon', '#tamtrang', '#suy', '#nhacthattinh', '#buon', '#nhacbuondemkhuya', '#chualanh', '#nhacchillbuon'],
+      captions: [
+        'Có những đêm chỉ muốn đeo tai nghe, nghe "{song}" rồi im lặng một mình...',
+        'Người không còn ở lại, nhưng giai điệu "{song}" vẫn vang mãi trong lòng.',
+        'Dành cho những trái tim đang suy lúc nửa đêm. Nghe hết bài này rồi đi ngủ nhé.',
+        'Không khóc nữa, chỉ bật "{song}" lên và để cảm xúc trôi qua nhẹ nhàng.',
+      ],
+    },
+    dem_khuya: {
+      tags: ['#nhacdemkhuya', '#chilldemkhuya', '#2hsang', '#matngu', '#nhacchill', '#nhacngungon', '#demkhuya', '#lofi'],
+      captions: [
+        'Ai còn thức giờ này? Đeo tai nghe lên và chill cùng "{song}" nhé.',
+        'Đêm khuya yên tĩnh nhất là lúc nghe "{song}" một mình.',
+        'Gửi bạn một chút dịu dàng lúc nửa đêm với "{song}". Chúc ngủ ngon.',
+        'Tắt đèn, bật "{song}" và thả lỏng mọi suy nghĩ sau một ngày dài.',
+      ],
+    },
+    mua_lanh: {
+      tags: ['#nhactroimua', '#muadem', '#chillngaymua', '#nhacmua', '#codon', '#nhacchill', '#tamtrang', '#muaroi'],
+      captions: [
+        'Ngoài trời đang mưa, trong tai nghe là "{song}" — vừa đủ buồn, vừa đủ chill.',
+        'Trời mưa nghe "{song}" sao mà thấm đến thế...',
+        'Mưa rơi tí tách bên cửa sổ, pha một tách trà ấm và nghe hết bản nhạc này nhé.',
+        'Những ngày mưa lạnh luôn cần một giai điệu thật dịu như "{song}".',
+      ],
+    },
+    yeu_thuong: {
+      tags: ['#nhactinhyeu', '#nhacngotngao', '#tinhyeu', '#crush', '#nhaclangman', '#yeudoi', '#nhacchill', '#couple'],
+      captions: [
+        'Gửi "{song}" đến người khiến tim bạn rung động mỗi ngày.',
+        'Nghe "{song}" là tự nhiên nhớ đến một người...',
+        'Nếu có ai đó gửi bạn bản nhạc này, nghĩa là họ đang rất nhớ bạn đó.',
+        'Một chút ngọt ngào cho ngày hôm nay cùng giai điệu "{song}".',
+      ],
+    },
+    chua_lanh: {
+      tags: ['#chualanh', '#binhyen', '#nhacthugian', '#healing', '#songcham', '#nhacchill', '#thugian', '#anNhien'],
+      captions: [
+        'Hôm nay bạn đã vất vả rồi. Ngồi xuống, hít thở sâu và nghe "{song}" nhé.',
+        'Bình yên đôi khi chỉ là một góc nhỏ yên tĩnh và giai điệu "{song}".',
+        'Để mọi áp lực ngoài cửa, dành vài phút chữa lành cùng bản nhạc này.',
+        'Mọi chuyện rồi sẽ ổn thôi — hãy dịu dàng với chính mình hơn một chút nhé.',
+      ],
+    },
+    hoai_niem: {
+      tags: ['#hoainiem', '#thanhxuan', '#nhacxua', '#kyuc', '#nhactre8x9x', '#retro', '#nhacchill', '#tuoitho'],
+      captions: [
+        'Nghe lại "{song}" mà bao nhiêu ký ức thanh xuân ùa về...',
+        'Có những giai điệu chỉ cần vang lên 3 giây là nhớ cả một bầu trời kỷ niệm.',
+        'Tuổi trẻ năm ấy chúng ta từng nghe nhạc này cùng ai?',
+        'Một chút hoài niệm cũ kỹ dành cho những người thích sống chậm.',
+      ],
+    },
+    hoc_tap_lam_viec: {
+      tags: ['#nhachocbai', '#lofichill', '#studywithme', '#nhaclamviec', '#focus', '#nhacchill', '#lofihiphop', '#chillbeats'],
+      captions: [
+        'Bật "{song}" lên, tắt thông báo và tập trung làm việc hết năng suất nào!',
+        'Playlist chill nhẹ giúp tập trung học bài và chạy deadline không bị mệt.',
+        'Một góc bàn gọn gàng + "{song}" = combo học bài siêu vào đầu.',
+        'Lưu lại bản nhạc này để bật mỗi khi cần tập trung làm việc nhé!',
+      ],
+    },
+    lai_xe_du_lich: {
+      tags: ['#nhaclaixe', '#nhacchayxe', '#roadtrip', '#chillcungxe', '#dulich', '#nhacchill', '#laixedem', '#phuot'],
+      captions: [
+        'Lên xe, hạ kính xuống và bật "{song}" chạy dọc phố đêm — hết nước chấm!',
+        'Những cung đường đẹp nhất luôn đi kèm một bản nhạc chill thật hợp vibe.',
+        'Lưu ngay "{song}" vào playlist đi đường dài cuối tuần này nhé!',
+        'Cảm giác chạy xe đêm nghe giai điệu này thật sự rất tự do.',
+      ],
+    },
+    acoustic_ballad: {
+      tags: ['#acoustic', '#nhacballad', '#guitarcover', '#nhacviet', '#balladbuon', '#nhacchill', '#nhachay', '#vocal'],
+      captions: [
+        'Tiếng guitar mộc mạc cùng giai điệu "{song}" — nghe một lần là dính.',
+        'Chỉ cần một cây đàn và giọng hát nhẹ nhàng thế này là đủ chill cả tối.',
+        'Ai mê dòng nhạc Acoustic / Ballad nhẹ nhàng thì lưu ngay bản này nhé!',
+        'Giai điệu mộc mạc chạm thẳng vào cảm xúc — "{song}".',
+      ],
+    },
+    remix_vinahouse: {
+      tags: ['#nhacremix', '#nhactiktok', '#basscang', '#nhacsoidong', '#nhacchillremix', '#remix', '#nhachaymoingay', '#xuhuong'],
+      captions: [
+        'Lên nhạc căng đét với "{song}" — bật loa hết cỡ luôn anh em ơi!',
+        'Đoạn drop của "{song}" nghe cuốn không dứt ra được!',
+        'Ai đang tìm bản remix cực cuốn để nghe lúc lái xe / tập gym thì lưu ngay!',
+        'Nhịp bass này mà nghe buổi tối thì chỉ có mê chữ ê kéo dài!',
+      ],
+    },
+  };
+
+  const BROAD_VIRAL_TAGS = ['#xuhuong', '#fyp', '#nhachaymoingay', '#nhacchill', '#tiktokmusic'];
+  const MOTION_TAG_MAP = {
+    snow_fall: '#tuyetroi',
+    rain_fall: '#muaroi',
+    sakura_petals: '#hoaanhdao',
+    fireflies: '#domdom',
+    autumn_leaves: '#lathuroi',
+    bokeh_lights: '#bokeh',
+    starlight_twinkle: '#saodem',
+    floating_dust: '#lofi',
+    warm_embers: '#chilldem',
+    rose_petals: '#hoahong',
+    heart_bokeh: '#tinhyeu',
+  };
+  const AUDIO_TAG_MAP = {
+    lofi_muffled: '#lofichill',
+    chill_reverb: '#reverb',
+    slowed_chill: '#slowedandreverb',
+  };
+
+  let generatedHashtags = []; // [{ tag: '#...', active: true }]
+  let captionShuffleIdx = 0;
+
+  function toSlugTag(raw) {
+    if (!raw) return '';
+    const cleaned = String(raw)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '')
+      .trim();
+    if (cleaned.length < 2 || cleaned.length > 28) return '';
+    return `#${cleaned}`;
+  }
+
+  function shuffleArray(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function generateTikTokHashtags(shouldShuffle = false) {
+    if (!dom.hashtagChips) return;
+    const moodKey = state.hashtagMood || 'dem_khuya';
+    const density = state.hashtagDensity || 'optimal';
+    const bank = HASHTAG_BANK[moodKey] || HASHTAG_BANK.dem_khuya;
+    const activeTrack = getActiveTrack();
+    const songTitle = (activeTrack && activeTrack.title ? activeTrack.title.trim() : '') || 'bản nhạc này';
+
+    // 1. Caption suggestion
+    if (shouldShuffle) captionShuffleIdx = (captionShuffleIdx + 1) % bank.captions.length;
+    else captionShuffleIdx = captionShuffleIdx % bank.captions.length;
+    const captionTemplate = bank.captions[captionShuffleIdx] || bank.captions[0];
+    if (dom.hashtagCaptionOut) {
+      dom.hashtagCaptionOut.value = captionTemplate.replace(/\{song\}/g, songTitle);
+    }
+
+    // 2. Build balanced multi-tier hashtag list
+    const targetCount = density === 'minimal' ? 5 : density === 'full' ? 11 : 7;
+    const picked = [];
+    const seen = new Set();
+    const addTag = (t) => {
+      if (!t) return;
+      const norm = t.startsWith('#') ? t.toLowerCase() : `#${t.toLowerCase()}`;
+      if (norm.length < 3 || seen.has(norm)) return;
+      seen.add(norm);
+      picked.push(norm);
+    };
+
+    // Tier A: Channel brand tag (always first/kept)
+    const chTag = toSlugTag((state.layers.channelName && state.layers.channelName.text) || 'chill1truc');
+    addTag(chTag || '#chill1truc');
+
+    // Tier B: User's custom context keywords (comma/semicolon separated)
+    const ctxRaw = (state.hashtagContext || '').trim();
+    if (ctxRaw) {
+      ctxRaw
+        .split(/[,;\n|]+/)
+        .map((s) => toSlugTag(s.trim()))
+        .filter(Boolean)
+        .slice(0, 3)
+        .forEach(addTag);
+    }
+
+    // Tier C: Active song title + motion/audio effect tags
+    if (activeTrack && activeTrack.title && !activeTrack.isSample) {
+      addTag(toSlugTag(activeTrack.title));
+    }
+    if (state.motionEffect && MOTION_TAG_MAP[state.motionEffect]) {
+      addTag(MOTION_TAG_MAP[state.motionEffect]);
+    }
+    if (state.audioEffect && AUDIO_TAG_MAP[state.audioEffect]) {
+      addTag(AUDIO_TAG_MAP[state.audioEffect]);
+    }
+
+    // Tier D: Mood-specific niche tags
+    const moodPool = shouldShuffle ? shuffleArray(bank.tags) : bank.tags;
+    const moodQuota = density === 'minimal' ? 2 : density === 'full' ? 5 : 3;
+    let addedMood = 0;
+    for (const t of moodPool) {
+      if (addedMood >= moodQuota || picked.length >= targetCount) break;
+      const before = picked.length;
+      addTag(t);
+      if (picked.length > before) addedMood++;
+    }
+
+    // Tier E: Broad viral / FYP tags to fill target count
+    const viralPool = shouldShuffle ? shuffleArray(BROAD_VIRAL_TAGS) : BROAD_VIRAL_TAGS;
+    for (const t of viralPool) {
+      if (picked.length >= targetCount) break;
+      addTag(t);
+    }
+
+    // Fill any remaining slots from mood pool
+    for (const t of moodPool) {
+      if (picked.length >= targetCount) break;
+      addTag(t);
+    }
+
+    generatedHashtags = picked.slice(0, targetCount).map((tag) => ({ tag, active: true }));
+    renderHashtagChips();
+  }
+
+  function renderHashtagChips() {
+    if (!dom.hashtagChips) return;
+    dom.hashtagChips.innerHTML = generatedHashtags
+      .map(
+        (item, idx) =>
+          `<button type="button" class="hashtag-chip ${item.active ? '' : 'is-off'}" data-tag-idx="${idx}">${escapeHtml(item.tag)}</button>`
+      )
+      .join('');
+    const activeTags = generatedHashtags.filter((t) => t.active).map((t) => t.tag);
+    if (dom.hashtagRawOut) dom.hashtagRawOut.value = activeTags.join(' ');
+    if (dom.hashtagCountBadge) dom.hashtagCountBadge.textContent = `${activeTags.length} thẻ`;
   }
 
   init();

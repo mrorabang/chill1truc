@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=4" />
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
 </head>
 <body>
   <div class="studio-shell">
@@ -259,6 +259,72 @@
               <input id="tracklistToggle" type="checkbox" checked />
               <span>Hiện danh sách bài cuối khung</span>
             </label>
+          </div>
+        </section>
+
+        <!-- Section: TikTok Viral Hashtag & Caption Generator -->
+        <section class="console-section hashtag-section" aria-label="Tạo Hashtag và Caption TikTok">
+          <div class="section-head">
+            <h2>Hashtag &amp; Caption TikTok (Xu hướng)</h2>
+            <span id="hashtagCountBadge" class="status-note">0 thẻ</span>
+          </div>
+
+          <div class="hashtag-controls-row">
+            <div class="option-cell">
+              <label for="hashtagMoodSelect">Tâm trạng / Chủ đề video</label>
+              <select id="hashtagMoodSelect" class="compact-select">
+                <option value="buon_suy">Buồn / Suy / Thất tình</option>
+                <option value="dem_khuya" selected>Đêm khuya / Mất ngủ</option>
+                <option value="mua_lanh">Trời mưa / Cô đơn</option>
+                <option value="yeu_thuong">Lãng mạn / Tình yêu / Crush</option>
+                <option value="chua_lanh">Chữa lành / Bình yên</option>
+                <option value="hoai_niem">Hoài niệm / Thanh xuân / 8x-9x</option>
+                <option value="hoc_tap_lam_viec">Học bài / Làm việc / Lofi</option>
+                <option value="lai_xe_du_lich">Lái xe đêm / Du lịch / Chill</option>
+                <option value="acoustic_ballad">Acoustic / Ballad / Guitar</option>
+                <option value="remix_vinahouse">Sôi động / Remix / Bass căng</option>
+              </select>
+            </div>
+            <div class="option-cell">
+              <label for="hashtagDensitySelect">Số lượng thẻ</label>
+              <select id="hashtagDensitySelect" class="compact-select">
+                <option value="optimal" selected>Chuẩn thuật toán (6–8 thẻ)</option>
+                <option value="full">Đầy đủ (10–12 thẻ)</option>
+                <option value="minimal">Tối giản (4–5 thẻ)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="hashtag-topic-wrap">
+            <label for="hashtagContextInput">Nội dung / bối cảnh video (tùy chọn — tự biến thành hashtag)</label>
+            <input
+              id="hashtagContextInput"
+              type="text"
+              class="text-input"
+              placeholder="VD: mưa Hà Nội, quán cafe đêm, chia tay người yêu cũ, Đà Lạt..."
+            />
+          </div>
+
+          <div class="hashtag-caption-wrap">
+            <div class="hashtag-subhead">
+              <span>Caption gợi ý</span>
+              <button type="button" id="shuffleHashtagBtn" class="btn-link">Đổi gợi ý khác</button>
+            </div>
+            <textarea id="hashtagCaptionOut" class="hashtag-textarea" rows="2" placeholder="Caption gợi ý sẽ hiện ở đây..."></textarea>
+          </div>
+
+          <div class="hashtag-chips-wrap">
+            <div class="hashtag-subhead">
+              <span>Bộ Hashtag (bấm thẻ để bật/tắt)</span>
+              <span class="hashtag-tip">Tự lấy tên bài + hiệu ứng + tên kênh</span>
+            </div>
+            <div id="hashtagChips" class="hashtag-chips"></div>
+            <textarea id="hashtagRawOut" class="hashtag-textarea hashtag-textarea--tags" rows="2" readonly></textarea>
+          </div>
+
+          <div class="hashtag-actions">
+            <button type="button" id="copyHashtagsOnlyBtn" class="btn-ghost btn-sm">Sao chép Hashtag</button>
+            <button type="button" id="copyCaptionHashtagBtn" class="btn-primary btn-sm">Sao chép Caption + Hashtag</button>
           </div>
         </section>
       </aside>
@@ -625,6 +691,6 @@
   <!-- Toast notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>
