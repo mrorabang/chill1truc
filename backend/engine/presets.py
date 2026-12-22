@@ -130,6 +130,70 @@ EFFECTS: Dict[str, Dict[str, Any]] = {
 }
 
 
+MOTION_EFFECTS: Dict[str, Dict[str, Any]] = {
+    "none": {
+        "id": "none",
+        "label": "Không có",
+        "description": "Tắt hiệu ứng hạt chuyển động",
+    },
+    "snow_fall": {
+        "id": "snow_fall",
+        "label": "Tuyết rơi",
+        "description": "Bông tuyết trắng mịn rơi chậm đung đưa theo gió",
+    },
+    "rain_fall": {
+        "id": "rain_fall",
+        "label": "Mưa bay",
+        "description": "Hạt mưa nghiêng nhẹ mang không khí đêm mưa chill",
+    },
+    "sakura_petals": {
+        "id": "sakura_petals",
+        "label": "Hoa anh đào",
+        "description": "Cánh hoa anh đào hồng phấn bay lượn lãng mạn",
+    },
+    "fireflies": {
+        "id": "fireflies",
+        "label": "Đom đóm đêm",
+        "description": "Đốm sáng vàng ấm bay lượn nhấp nháy giữa đêm",
+    },
+    "autumn_leaves": {
+        "id": "autumn_leaves",
+        "label": "Lá thu rơi",
+        "description": "Lá vàng cam đỏ bay xoay nhẹ kiểu chiều thu",
+    },
+    "bokeh_lights": {
+        "id": "bokeh_lights",
+        "label": "Bokeh lung linh",
+        "description": "Vòng sáng mờ ảo trôi chậm tạo chiều sâu điện ảnh",
+    },
+    "starlight_twinkle": {
+        "id": "starlight_twinkle",
+        "label": "Sao lấp lánh",
+        "description": "Bầu trời sao nhấp nháy kèm sao băng lướt nhẹ",
+    },
+    "floating_dust": {
+        "id": "floating_dust",
+        "label": "Bụi ánh sáng",
+        "description": "Hạt bụi vàng mịn lơ lửng kiểu lofi hoài niệm",
+    },
+    "warm_embers": {
+        "id": "warm_embers",
+        "label": "Tia lửa ấm",
+        "description": "Tàn lửa cam vàng bay lên ấm áp hợp nhạc đêm",
+    },
+    "rose_petals": {
+        "id": "rose_petals",
+        "label": "Cánh hoa hồng",
+        "description": "Cánh hoa hồng đỏ thẫm rơi chậm đầy cảm xúc",
+    },
+    "heart_bokeh": {
+        "id": "heart_bokeh",
+        "label": "Trái tim bay",
+        "description": "Trái tim hồng phát sáng bay nhẹ hợp nhạc tình yêu",
+    },
+}
+
+
 AUDIO_EFFECTS: Dict[str, Dict[str, Any]] = {
     "none": {
         "id": "none",

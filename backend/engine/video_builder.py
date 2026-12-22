@@ -10,6 +10,7 @@ from typing import Dict, List, Optional, Tuple
 
 from .audio_processor import prepare_and_merge_audio
 from .overlay_renderer import SlideSegment, render_overlay_slides
+from .particle_renderer import render_particle_alpha_loop, render_particle_bg_loop
 from .presets import JOBS_DIR, OUTPUTS_DIR, get_dimensions, get_font_path
 
 
@@ -419,6 +420,9 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
         width, height = get_dimensions(format_preset, resolution)
         effect_id = payload.get("effect", "none")
         effect_intensity = float(payload.get("effectIntensity", 0.5))
+        motion_effect = str(payload.get("motionEffect", "none") or "none")
+        motion_intensity = float(payload.get("motionIntensity", 0.6))
+        has_motion = motion_effect != "none" and motion_intensity > 0.01
         bg_blur = float(payload.get("backgroundBlur", 0.0))
         bg_dim = float(payload.get("backgroundDim", 0.0))
         audio_effect = payload.get("audioEffect", "none")
@@ -456,12 +460,33 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
 
         graded_bg_image: Optional[Path] = None
         graded_loop_clip: Optional[Path] = None
+        particle_alpha_clip: Optional[Path] = None
+        grain_fx = build_grain_filter(effect_id, effect_intensity)
+
+        def on_motion_progress(p: float, msg: str) -> None:
+            job.percent = 28.0 + p * 8.0
+            job.message = msg
 
         if bg_type == "image":
             job.message = "Đang xử lý ảnh nền và bộ lọc màu..."
             graded_bg_image = _pregrade_static_image(
                 bg_path, width, height, effect_id, effect_intensity, work_dir, bg_blur, bg_dim
             )
+            if has_motion:
+                job.message = f"Đang tạo vòng lặp hiệu ứng động ({target_fps}fps)..."
+                graded_loop_clip = render_particle_bg_loop(
+                    base_image_path=graded_bg_image,
+                    effect_id=motion_effect,
+                    intensity=motion_intensity,
+                    width=width,
+                    height=height,
+                    fps=target_fps,
+                    work_dir=work_dir,
+                    vcodec_args=base_vcodec_args,
+                    grain_fx=grain_fx,
+                    on_progress=on_motion_progress,
+                    cancel_check=lambda: job.cancel_requested,
+                )
         else:
             job.message = f"Đang xử lý clip lặp 1 lần ({encoder_tag}, {target_fps}fps)..."
             graded_loop_clip = _pregrade_loop_clip(
@@ -476,9 +501,21 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
                 bg_dim,
                 target_fps=target_fps,
             )
+            if has_motion:
+                job.message = f"Đang tạo lớp hiệu ứng động trong suốt ({target_fps}fps)..."
+                particle_alpha_clip = render_particle_alpha_loop(
+                    effect_id=motion_effect,
+                    intensity=motion_intensity,
+                    width=width,
+                    height=height,
+                    fps=target_fps,
+                    work_dir=work_dir,
+                    on_progress=on_motion_progress,
+                    cancel_check=lambda: job.cancel_requested,
+                )
 
         def on_slide_progress(p: float, msg: str) -> None:
-            job.percent = 30.0 + p * 12.0
+            job.percent = 36.0 + p * 6.0
             job.message = msg
 
         segments = render_overlay_slides(
@@ -489,7 +526,7 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
             work_dir=work_dir,
             on_progress=on_slide_progress,
             cancel_check=lambda: job.cancel_requested,
-            base_image_path=graded_bg_image,
+            base_image_path=graded_bg_image if (bg_type == "image" and not has_motion) else None,
         )
         slides_txt = work_dir / "slides.txt"
         _write_slides_concat_file(segments, slides_txt)
@@ -512,7 +549,6 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
         ts_path.write_text(timestamps_text, encoding="utf-8")
 
         vcodec_args = list(base_vcodec_args)
-        grain_fx = build_grain_filter(effect_id, effect_intensity)
         cam_timer_fx = ""
         if effect_id == "camcorder_hud":
             hud_font_dest = work_dir / "hud.ttf"
@@ -535,7 +571,7 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
                 audio_bitrate,
             ]
 
-        if bg_type == "image":
+        if bg_type == "image" and not has_motion:
             # FAST PATH: Background + static color/vignette + text already baked into slide JPGs!
             if grain_fx or cam_timer_fx or v_fade_fx:
                 fps = target_fps if (v_fade_fx or quality in ("high", "ultra")) else min(target_fps, 24)
@@ -604,7 +640,7 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
                     str(output_path),
                 ]
         else:
-            # FAST LOOP CLIP PATH: Pre-graded clip looped + lightweight YUV overlay
+            # FAST LOOP CLIP PATH: Pre-graded clip (or image+particles loop) + optional alpha particles + lightweight YUV overlay
             fps = target_fps
             assert graded_loop_clip is not None
             post_filters = []
@@ -613,43 +649,89 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
             if v_fade_fx:
                 post_filters.append(v_fade_fx)
             post_chain = ("," + ",".join(post_filters)) if post_filters else ""
-            filter_complex = (
-                f"[0:v][1:v]overlay=0:0:format=yuv420:shortest=0{post_chain}[vout]"
-            )
-            cmd = [
-                "ffmpeg",
-                "-y",
-                "-stream_loop",
-                "-1",
-                "-i",
-                str(graded_loop_clip),
-                "-f",
-                "concat",
-                "-safe",
-                "0",
-                "-i",
-                str(slides_txt),
-                "-i",
-                str(master_audio),
-                "-filter_complex",
-                filter_complex,
-                "-map",
-                "[vout]",
-                "-map",
-                "2:a",
-                *vcodec_args,
-                "-pix_fmt",
-                "yuv420p",
-                *acodec_args,
-                "-t",
-                f"{total_dur:.3f}",
-                "-movflags",
-                "+faststart",
-                "-progress",
-                "pipe:1",
-                "-nostats",
-                str(output_path),
-            ]
+
+            if particle_alpha_clip is not None:
+                filter_complex = (
+                    f"[1:v]scale={width}:{height}:flags=bilinear[part];"
+                    f"[0:v][part]overlay=0:0:shortest=0[bgp];"
+                    f"[bgp][2:v]overlay=0:0:format=yuv420:shortest=0{post_chain}[vout]"
+                )
+                cmd = [
+                    "ffmpeg",
+                    "-y",
+                    "-stream_loop",
+                    "-1",
+                    "-i",
+                    str(graded_loop_clip),
+                    "-stream_loop",
+                    "-1",
+                    "-i",
+                    str(particle_alpha_clip),
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    str(slides_txt),
+                    "-i",
+                    str(master_audio),
+                    "-filter_complex",
+                    filter_complex,
+                    "-map",
+                    "[vout]",
+                    "-map",
+                    "3:a",
+                    *vcodec_args,
+                    "-pix_fmt",
+                    "yuv420p",
+                    *acodec_args,
+                    "-t",
+                    f"{total_dur:.3f}",
+                    "-movflags",
+                    "+faststart",
+                    "-progress",
+                    "pipe:1",
+                    "-nostats",
+                    str(output_path),
+                ]
+            else:
+                filter_complex = (
+                    f"[0:v][1:v]overlay=0:0:format=yuv420:shortest=0{post_chain}[vout]"
+                )
+                cmd = [
+                    "ffmpeg",
+                    "-y",
+                    "-stream_loop",
+                    "-1",
+                    "-i",
+                    str(graded_loop_clip),
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    str(slides_txt),
+                    "-i",
+                    str(master_audio),
+                    "-filter_complex",
+                    filter_complex,
+                    "-map",
+                    "[vout]",
+                    "-map",
+                    "2:a",
+                    *vcodec_args,
+                    "-pix_fmt",
+                    "yuv420p",
+                    *acodec_args,
+                    "-t",
+                    f"{total_dur:.3f}",
+                    "-movflags",
+                    "+faststart",
+                    "-progress",
+                    "pipe:1",
+                    "-nostats",
+                    str(output_path),
+                ]
 
         job.message = f"Đang encode video ({width}x{height} @ {fps}fps, {encoder_tag})..."
 

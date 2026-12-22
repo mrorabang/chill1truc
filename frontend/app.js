@@ -28,6 +28,7 @@
   const state = {
     fonts: [],
     effects: [],
+    motionEffects: [],
     nvenc: false,
     format: 'youtube_16_9',
     resolution: '1080p',
@@ -37,6 +38,8 @@
     background: null, // { fileName, originalName, mediaType: 'image'|'video', url, duration }
     effect: 'vintage_film',
     effectIntensity: 0.45,
+    motionEffect: 'none',
+    motionIntensity: 0.6,
     backgroundBlur: 0,
     backgroundDim: 0,
     audioEffect: 'none',
@@ -81,6 +84,9 @@
     effectGrid: $('#effectGrid'),
     effectIntensity: $('#effectIntensity'),
     effectIntensityVal: $('#effectIntensityVal'),
+    motionEffectGrid: $('#motionEffectGrid'),
+    motionIntensity: $('#motionIntensity'),
+    motionIntensityVal: $('#motionIntensityVal'),
     bgBlurSlider: $('#bgBlurSlider'),
     bgBlurVal: $('#bgBlurVal'),
     bgDimSlider: $('#bgDimSlider'),
@@ -133,6 +139,7 @@
     previewBgImage: $('#previewBgImage'),
     previewBgVideo: $('#previewBgVideo'),
     fxLayer: $('#fxLayer'),
+    fxMotionCanvas: $('#fxMotionCanvas'),
     fxGrain: $('.fx-grain'),
     fxScanlines: $('.fx-scanlines'),
     fxVignette: $('.fx-vignette'),
@@ -263,6 +270,7 @@
       const cfg = await res.json();
       state.fonts = cfg.fonts || [];
       state.effects = cfg.effects || [];
+      state.motionEffects = cfg.motionEffects || [];
       state.nvenc = Boolean(cfg.nvenc);
       state.encoderLabel = cfg.encoderLabel || (state.nvenc ? 'GPU sẵn sàng' : 'CPU x264');
       if (cfg.ffmpegInstalled === false) {
@@ -284,12 +292,15 @@
     // Populate effects grid
     await restoreSession();
     renderEffectGrid();
+    renderMotionEffectGrid();
     renderTracksTable();
     bindEvents();
     syncLyricsTextarea();
     syncInspectorToSelected();
     updateFrameSize();
     updatePreviewAll();
+    rebuildMotionParticles();
+    startMotionCanvasLoop();
 
     // Observe viewport resizes for accurate 16:9 / 9:16 scaling
     const ro = new ResizeObserver(() => {
@@ -331,6 +342,255 @@
       </button>`
       )
       .join('');
+  }
+
+  function renderMotionEffectGrid() {
+    if (!dom.motionEffectGrid) return;
+    dom.motionEffectGrid.innerHTML = state.motionEffects
+      .map(
+        (fx) => `
+      <button type="button" class="effect-option ${state.motionEffect === fx.id ? 'is-selected' : ''}" data-motion-effect="${fx.id}">
+        <strong>${fx.label}</strong>
+        <span>${fx.description}</span>
+      </button>`
+      )
+      .join('');
+  }
+
+  // =========================================================================
+  // Live Canvas Particle Preview (Snow, Rain, Sakura, Fireflies, etc.)
+  // =========================================================================
+  let motionParticles = [];
+  let motionLoopStarted = false;
+
+  function rebuildMotionParticles() {
+    motionParticles = [];
+    const eff = state.motionEffect || 'none';
+    const dens = Math.max(0.1, Math.min(1.0, state.motionIntensity || 0.6));
+    if (eff === 'none') return;
+
+    const countMap = {
+      snow_fall: Math.round(30 + 95 * dens),
+      rain_fall: Math.round(40 + 120 * dens),
+      sakura_petals: Math.round(18 + 52 * dens),
+      fireflies: Math.round(16 + 44 * dens),
+      autumn_leaves: Math.round(18 + 48 * dens),
+      bokeh_lights: Math.round(10 + 28 * dens),
+      starlight_twinkle: Math.round(28 + 75 * dens),
+      floating_dust: Math.round(30 + 90 * dens),
+      warm_embers: Math.round(24 + 75 * dens),
+      rose_petals: Math.round(18 + 48 * dens),
+      heart_bokeh: Math.round(14 + 38 * dens),
+    };
+    const n = countMap[eff] || 50;
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+    for (let i = 0; i < n; i++) {
+      const p = {
+        x: Math.random(),
+        y: Math.random(),
+        size: 0.5 + Math.random(),
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.6 + Math.random() * 0.9,
+        sway: 0.015 + Math.random() * 0.04,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 2.2,
+        alpha: 0.45 + Math.random() * 0.5,
+      };
+      if (eff === 'sakura_petals') p.color = pick(['#FFB7CE', '#FF96BC', '#FFD2E0', '#F882AC']);
+      else if (eff === 'autumn_leaves') p.color = pick(['#E8762D', '#D6482A', '#F2A838', '#BA3626']);
+      else if (eff === 'rose_petals') p.color = pick(['#D22044', '#EB4066', '#B01634', '#F56987']);
+      else if (eff === 'fireflies') p.color = pick(['#FFEB82', '#FFD25F', '#E6FF91']);
+      else if (eff === 'bokeh_lights') {
+        p.color = pick(['#FFE0AF', '#FFBED7', '#BEE1FF', '#FFF0D2']);
+        p.alpha = 0.14 + Math.random() * 0.24;
+      } else if (eff === 'warm_embers') p.color = pick(['#FF9128', '#FFC346', '#FF5F23', '#FFE17D']);
+      else if (eff === 'heart_bokeh') p.color = pick(['#FF5A9B', '#FF91BE', '#FF377D', '#FFB9D7']);
+      else if (eff === 'floating_dust') p.color = pick(['#FFF2D2', '#FFE6B4', '#F5F5FF']);
+      else if (eff === 'starlight_twinkle') {
+        p.color = pick(['#FFFFFF', '#E1F0FF', '#FFECC8']);
+        p.y = Math.random() * 0.78;
+      }
+      motionParticles.push(p);
+    }
+  }
+
+  function startMotionCanvasLoop() {
+    if (motionLoopStarted || !dom.fxMotionCanvas) return;
+    motionLoopStarted = true;
+    const ctx = dom.fxMotionCanvas.getContext('2d');
+    let lastTs = performance.now();
+
+    const drawHeart = (c, x, y, r) => {
+      c.beginPath();
+      c.moveTo(x, y + r * 0.35);
+      c.bezierCurveTo(x, y - r * 0.4, x - r, y - r * 0.4, x - r, y + r * 0.2);
+      c.bezierCurveTo(x - r, y + r * 0.75, x, y + r * 1.15, x, y + r * 1.35);
+      c.bezierCurveTo(x, y + r * 1.15, x + r, y + r * 0.75, x + r, y + r * 0.2);
+      c.bezierCurveTo(x + r, y - r * 0.4, x, y - r * 0.4, x, y + r * 0.35);
+      c.fill();
+    };
+
+    const tick = (now) => {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      const t = now / 1000;
+
+      const cw = dom.fxMotionCanvas.clientWidth || 0;
+      const ch = dom.fxMotionCanvas.clientHeight || 0;
+      if (cw > 0 && ch > 0) {
+        if (dom.fxMotionCanvas.width !== cw || dom.fxMotionCanvas.height !== ch) {
+          dom.fxMotionCanvas.width = cw;
+          dom.fxMotionCanvas.height = ch;
+        }
+        ctx.clearRect(0, 0, cw, ch);
+
+        const eff = state.motionEffect || 'none';
+        if (eff !== 'none' && motionParticles.length) {
+          const sc = Math.min(cw, ch) / 540;
+          const densAlpha = 0.55 + 0.45 * (state.motionIntensity || 0.6);
+
+          for (const p of motionParticles) {
+            ctx.save();
+            if (eff === 'snow_fall') {
+              p.y = (p.y + dt * 0.11 * p.speed) % 1;
+              const px = ((p.x + Math.sin(t * 1.1 + p.phase) * p.sway) % 1 + 1) % 1;
+              const r = (2 + p.size * 3.2) * sc;
+              ctx.globalAlpha = p.alpha * densAlpha;
+              ctx.fillStyle = '#F5FAFF';
+              ctx.shadowColor = 'rgba(255,255,255,0.65)';
+              ctx.shadowBlur = r * 1.2;
+              ctx.beginPath();
+              ctx.arc(px * cw, p.y * ch, r, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (eff === 'rain_fall') {
+              p.y = (p.y + dt * 0.72 * p.speed) % 1;
+              p.x = (p.x - dt * 0.16 * p.speed + 1) % 1;
+              const len = (14 + p.size * 18) * sc;
+              ctx.globalAlpha = p.alpha * 0.75 * densAlpha;
+              ctx.strokeStyle = '#D7E8FF';
+              ctx.lineWidth = Math.max(1, p.size * 1.1 * sc);
+              ctx.beginPath();
+              ctx.moveTo(p.x * cw, p.y * ch);
+              ctx.lineTo(p.x * cw - len * 0.24, p.y * ch + len);
+              ctx.stroke();
+            } else if (eff === 'sakura_petals' || eff === 'autumn_leaves' || eff === 'rose_petals') {
+              p.y = (p.y + dt * 0.12 * p.speed) % 1;
+              p.x = (p.x + dt * 0.045 * p.speed) % 1;
+              p.rot += dt * p.rotSpeed;
+              const px = ((p.x + Math.sin(t * 1.2 + p.phase) * p.sway) % 1 + 1) % 1;
+              ctx.translate(px * cw, p.y * ch);
+              ctx.rotate(p.rot);
+              ctx.globalAlpha = p.alpha * densAlpha;
+              ctx.fillStyle = p.color;
+              const rx = (3.5 + p.size * 3.5) * sc;
+              const ry = rx * 1.55;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (eff === 'fireflies') {
+              const px = ((p.x + Math.sin(t * 0.7 * p.speed + p.phase) * p.sway * 1.6) % 1 + 1) % 1;
+              const py = ((p.y + Math.cos(t * 0.55 * p.speed + p.phase) * p.sway * 1.3) % 1 + 1) % 1;
+              const pulse = 0.2 + 0.8 * (0.5 + 0.5 * Math.sin(t * 2.2 * p.speed + p.phase));
+              const r = (2.5 + p.size * 3.2) * sc;
+              ctx.globalAlpha = pulse * densAlpha;
+              ctx.fillStyle = p.color;
+              ctx.shadowColor = p.color;
+              ctx.shadowBlur = r * 3.5;
+              ctx.beginPath();
+              ctx.arc(px * cw, py * ch, r, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (eff === 'bokeh_lights') {
+              p.y = (p.y - dt * 0.045 * p.speed + 1) % 1;
+              const px = ((p.x + Math.sin(t * 0.5 + p.phase) * p.sway) % 1 + 1) % 1;
+              const pulse = 0.65 + 0.35 * Math.sin(t * 1.1 + p.phase);
+              const r = (12 + p.size * 22) * sc;
+              ctx.globalAlpha = p.alpha * pulse * densAlpha;
+              ctx.fillStyle = p.color;
+              ctx.shadowColor = p.color;
+              ctx.shadowBlur = r * 0.7;
+              ctx.beginPath();
+              ctx.arc(px * cw, p.y * ch, r, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (eff === 'starlight_twinkle') {
+              const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * 2.4 * p.speed + p.phase), 2.2);
+              const r = (1.6 + p.size * 3.2) * sc;
+              ctx.globalAlpha = pulse * densAlpha;
+              ctx.fillStyle = p.color;
+              ctx.shadowColor = p.color;
+              ctx.shadowBlur = r * 2.5;
+              ctx.beginPath();
+              ctx.moveTo(p.x * cw, p.y * ch - r * 1.5);
+              ctx.lineTo(p.x * cw + r * 0.35, p.y * ch - r * 0.35);
+              ctx.lineTo(p.x * cw + r * 1.5, p.y * ch);
+              ctx.lineTo(p.x * cw + r * 0.35, p.y * ch + r * 0.35);
+              ctx.lineTo(p.x * cw, p.y * ch + r * 1.5);
+              ctx.lineTo(p.x * cw - r * 0.35, p.y * ch + r * 0.35);
+              ctx.lineTo(p.x * cw - r * 1.5, p.y * ch);
+              ctx.lineTo(p.x * cw - r * 0.35, p.y * ch - r * 0.35);
+              ctx.closePath();
+              ctx.fill();
+            } else if (eff === 'floating_dust') {
+              p.x = (p.x + dt * 0.025 * p.speed) % 1;
+              p.y = (p.y - dt * 0.018 * p.speed + 1) % 1;
+              const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * 1.5 + p.phase));
+              const r = (1.2 + p.size * 2.0) * sc;
+              ctx.globalAlpha = p.alpha * 0.7 * pulse * densAlpha;
+              ctx.fillStyle = p.color;
+              ctx.beginPath();
+              ctx.arc(p.x * cw, p.y * ch, r, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (eff === 'warm_embers') {
+              p.y = (p.y - dt * 0.16 * p.speed + 1) % 1;
+              const px = ((p.x + Math.sin(t * 1.6 + p.phase) * p.sway) % 1 + 1) % 1;
+              const flick = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 4.5 + p.phase));
+              const r = (1.8 + p.size * 2.6) * sc;
+              ctx.globalAlpha = flick * densAlpha;
+              ctx.fillStyle = p.color;
+              ctx.shadowColor = '#FF7A20';
+              ctx.shadowBlur = r * 3.0;
+              ctx.beginPath();
+              ctx.arc(px * cw, p.y * ch, r, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (eff === 'heart_bokeh') {
+              p.y = (p.y - dt * 0.09 * p.speed + 1) % 1;
+              const px = ((p.x + Math.sin(t * 1.0 + p.phase) * p.sway) % 1 + 1) % 1;
+              const r = (5 + p.size * 8) * sc;
+              ctx.globalAlpha = p.alpha * 0.72 * densAlpha;
+              ctx.fillStyle = p.color;
+              ctx.shadowColor = p.color;
+              ctx.shadowBlur = r * 1.1;
+              drawHeart(ctx, px * cw, p.y * ch, r);
+            }
+            ctx.restore();
+          }
+
+          // Subtle shooting star for starlight_twinkle
+          if (eff === 'starlight_twinkle') {
+            const cyc = (t % 5.5) / 5.5;
+            if (cyc < 0.18) {
+              const prog = cyc / 0.18;
+              const sx = (0.12 + prog * 0.45) * cw;
+              const sy = (0.08 + prog * 0.24) * ch;
+              const tail = 65 * sc;
+              const grad = ctx.createLinearGradient(sx, sy, sx - tail, sy - tail * 0.48);
+              grad.addColorStop(0, 'rgba(255,255,255,0.92)');
+              grad.addColorStop(1, 'rgba(220,238,255,0)');
+              ctx.save();
+              ctx.strokeStyle = grad;
+              ctx.lineWidth = Math.max(1.5, 2.2 * sc);
+              ctx.beginPath();
+              ctx.moveTo(sx, sy);
+              ctx.lineTo(sx - tail, sy - tail * 0.48);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
 
   function renderTracksTable() {
@@ -850,6 +1110,8 @@
       background: state.background,
       effect: state.effect,
       effectIntensity: state.effectIntensity,
+      motionEffect: state.motionEffect,
+      motionIntensity: state.motionIntensity,
       backgroundBlur: state.backgroundBlur,
       backgroundDim: state.backgroundDim,
       audioEffect: state.audioEffect,
@@ -978,6 +1240,8 @@
       }
       if (typeof saved.effect === 'string') state.effect = saved.effect;
       if (typeof saved.effectIntensity === 'number') state.effectIntensity = saved.effectIntensity;
+      if (typeof saved.motionEffect === 'string') state.motionEffect = saved.motionEffect;
+      if (typeof saved.motionIntensity === 'number') state.motionIntensity = saved.motionIntensity;
       if (typeof saved.backgroundBlur === 'number') state.backgroundBlur = saved.backgroundBlur;
       if (typeof saved.backgroundDim === 'number') state.backgroundDim = saved.backgroundDim;
       if (typeof saved.audioEffect === 'string') state.audioEffect = saved.audioEffect;
@@ -1065,6 +1329,12 @@
       dom.outputNameInput.value = state.outputName;
       dom.effectIntensity.value = String(Math.round(state.effectIntensity * 100));
       dom.effectIntensityVal.textContent = `${Math.round(state.effectIntensity * 100)}%`;
+      if (dom.motionIntensity) {
+        dom.motionIntensity.value = String(Math.round(state.motionIntensity * 100));
+      }
+      if (dom.motionIntensityVal) {
+        dom.motionIntensityVal.textContent = `${Math.round(state.motionIntensity * 100)}%`;
+      }
       dom.bgBlurSlider.value = String(state.backgroundBlur);
       dom.bgBlurVal.textContent = state.backgroundBlur > 0 ? `${state.backgroundBlur}` : 'Tắt';
       dom.bgDimSlider.value = String(Math.round(state.backgroundDim * 100));
@@ -1224,6 +1494,8 @@
       backgroundType: state.background.mediaType,
       effect: state.effect,
       effectIntensity: state.effectIntensity,
+      motionEffect: state.motionEffect,
+      motionIntensity: state.motionIntensity,
       backgroundBlur: state.backgroundBlur,
       backgroundDim: state.backgroundDim,
       audioEffect: state.audioEffect,
@@ -1442,6 +1714,27 @@
       dom.effectIntensityVal.textContent = `${v}%`;
       updatePreviewEffect();
     });
+
+    if (dom.motionEffectGrid) {
+      dom.motionEffectGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-motion-effect]');
+        if (!btn) return;
+        state.motionEffect = btn.dataset.motionEffect;
+        $$('[data-motion-effect]').forEach((b) => b.classList.toggle('is-selected', b === btn));
+        rebuildMotionParticles();
+        scheduleSaveSession();
+      });
+    }
+
+    if (dom.motionIntensity) {
+      dom.motionIntensity.addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        state.motionIntensity = v / 100;
+        if (dom.motionIntensityVal) dom.motionIntensityVal.textContent = `${v}%`;
+        rebuildMotionParticles();
+        scheduleSaveSession();
+      });
+    }
 
     dom.bgBlurSlider.addEventListener('input', (e) => {
       const v = Number(e.target.value);

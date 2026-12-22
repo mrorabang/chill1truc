@@ -23,6 +23,7 @@ from engine.presets import (
     EFFECTS,
     FONTS,
     FONTS_DIR,
+    MOTION_EFFECTS,
     OUTPUTS_DIR,
     STORAGE_DIR,
     UPLOADS_DIR,
@@ -110,6 +111,8 @@ class RenderRequest(BaseModel):
     backgroundType: str = "image"  # image | video
     effect: str = "vintage_film"
     effectIntensity: float = Field(default=0.45, ge=0.0, le=1.0)
+    motionEffect: str = "none"
+    motionIntensity: float = Field(default=0.6, ge=0.0, le=1.0)
     backgroundBlur: float = Field(default=0.0, ge=0.0, le=30.0)
     backgroundDim: float = Field(default=0.0, ge=0.0, le=0.9)
     audioEffect: str = "none"
@@ -145,6 +148,7 @@ def get_config():
     return {
         "fonts": list(FONTS.values()),
         "effects": list(EFFECTS.values()),
+        "motionEffects": list(MOTION_EFFECTS.values()),
         "audioEffects": list(AUDIO_EFFECTS.values()),
         "nvenc": check_nvenc_available(),
         "encoderLabel": get_encoder_label(),
@@ -560,6 +564,8 @@ def start_render(req: RenderRequest):
         "backgroundType": req.backgroundType,
         "effect": req.effect,
         "effectIntensity": req.effectIntensity,
+        "motionEffect": req.motionEffect,
+        "motionIntensity": req.motionIntensity,
         "backgroundBlur": req.backgroundBlur,
         "backgroundDim": req.backgroundDim,
         "audioEffect": req.audioEffect,
