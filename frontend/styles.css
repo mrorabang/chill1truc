@@ -2207,3 +2207,157 @@ textarea:focus-visible,
   gap: 8px;
   margin-bottom: 8px;
 }
+
+/* ==========================================================================
+   Compact Top Bar, Stage Toolbar, Single-Row Inspector & Slim Transport Bar
+   ========================================================================== */
+.studio-bar {
+  height: 46px;
+  padding: 0 14px;
+  gap: 10px;
+}
+
+.bar-actions {
+  gap: 6px;
+}
+
+.bar-actions .compact-select {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.bar-actions .btn-primary,
+.bar-actions .btn-ghost {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.encoder-pill {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.format-switcher .seg-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.stage-toolbar {
+  height: 36px;
+  padding: 0 14px;
+}
+
+.layer-pills {
+  gap: 5px;
+}
+
+.layer-pill {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.stage-meta {
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.stage-viewport {
+  padding: 10px 14px;
+}
+
+.inspector-dock {
+  min-height: 38px;
+  padding: 5px 14px;
+  gap: 8px;
+}
+
+.inspector-group {
+  gap: 5px;
+}
+
+.inspector-label {
+  font-size: 12px;
+  margin-right: 2px;
+}
+
+.inspector-sub {
+  font-size: 11px;
+}
+
+.inspector-text-input {
+  height: 26px;
+  width: 108px;
+  padding: 0 7px;
+  font-size: 12px;
+}
+
+.inspector-dock .compact-select {
+  height: 26px;
+  max-width: 152px;
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+
+.mini-range {
+  width: 58px;
+}
+
+.mini-range--sm {
+  width: 48px;
+}
+
+.color-swatch {
+  width: 20px;
+  height: 20px;
+}
+
+.swatch-dot {
+  width: 13px;
+  height: 13px;
+}
+
+.chip-btn {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+.transport-bar {
+  height: 38px;
+  padding: 0 14px;
+  gap: 10px;
+}
+
+.transport-bar .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.transport-bar .icon-btn--play {
+  width: 28px;
+  height: 28px;
+}
+
+.transport-now {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.transport-now .now-title {
+  white-space: nowrap;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+}
+
+.transport-now .scrubber-wrap {
+  flex: 1;
+}
