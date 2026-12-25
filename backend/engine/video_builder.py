@@ -12,6 +12,7 @@ from .audio_processor import prepare_and_merge_audio
 from .overlay_renderer import SlideSegment, render_overlay_slides
 from .particle_renderer import render_particle_alpha_loop, render_particle_bg_loop
 from .presets import JOBS_DIR, OUTPUTS_DIR, get_dimensions, get_font_path
+from .song_history import record_rendered_tracks
 
 
 _ENCODER_INFO: Optional[Tuple[str, str, List[str]]] = None
@@ -797,6 +798,15 @@ def run_render_job(job: RenderJobState, payload: Dict) -> None:
         job.eta_seconds = 0.0
         job.output_video_name = output_filename
         job.message = f"Hoàn tất trong {int(round(time.monotonic() - start_wall))}s ({encoder_tag})!"
+        try:
+            record_rendered_tracks(
+                track_titles=[t.title for t in prepared_tracks],
+                output_filename=output_filename,
+                format_preset=format_preset,
+                resolution=resolution,
+            )
+        except Exception:
+            pass
 
     except InterruptedError:
         job.status = "cancelled"

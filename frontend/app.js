@@ -52,6 +52,7 @@
     hashtagMood: 'dem_khuya',
     hashtagDensity: 'optimal',
     hashtagContext: '',
+    songHistory: [],
     layers: structuredClone(DEFAULT_LAYOUT.youtube_16_9),
     tracks: [
       { id: cryptoId(), title: 'Tìm Em', fileName: null, originalName: null, url: null, duration: 0, lyrics: '', isSample: true },
@@ -250,6 +251,11 @@
     hashtagRawOut: $('#hashtagRawOut'),
     copyHashtagsOnlyBtn: $('#copyHashtagsOnlyBtn'),
     copyCaptionHashtagBtn: $('#copyCaptionHashtagBtn'),
+    historyCountBadge: $('#historyCountBadge'),
+    historySearchInput: $('#historySearchInput'),
+    historyRefreshBtn: $('#historyRefreshBtn'),
+    historyList: $('#historyList'),
+    historyClearBtn: $('#historyClearBtn'),
     toast: $('#toast'),
   };
 
@@ -350,6 +356,7 @@
     rebuildMotionParticles();
     startMotionCanvasLoop();
     loadTikTokStatus();
+    loadSongHistory();
     generateTikTokHashtags(false);
     updateExportSettingsLabel();
 
@@ -661,6 +668,7 @@
         const hasFile = Boolean(t.fileName);
         const fileLabel = hasFile ? t.originalName : 'Chọn file nhạc';
         const durLabel = hasFile && t.duration ? formatTime(t.duration) : '';
+        const dupEntry = !t.isSample ? findDuplicateInHistory(t.title) : null;
         return `
         <tr class="${isActive ? 'is-active-row' : ''}" data-idx="${idx}">
           <td class="col-idx">
@@ -668,6 +676,7 @@
           </td>
           <td class="col-title">
             <input type="text" class="track-title-input" data-action="title" value="${escapeHtml(t.title)}" placeholder="Nhập tên hiển thị..." />
+            ${dupEntry ? `<span class="dup-song-badge" title="Đã xuất ngày ${escapeHtml(dupEntry.date)} lúc ${escapeHtml(dupEntry.time)}">⚠ Đã làm ${escapeHtml(dupEntry.date)}</span>` : ''}
           </td>
           <td class="col-file">
             <label class="file-cell-btn ${hasFile ? 'has-file' : ''}" title="${escapeHtml(fileLabel)}">
@@ -1669,6 +1678,7 @@
           dom.downloadVideoLink.download = job.outputFileName || 'chill_1_truc.mp4';
           state.lastOutputFileName = job.outputFileName || null;
           dom.timestampsOutput.value = job.timestampsText || '';
+          loadSongHistory();
         } else if (job.status === 'failed') {
           showRenderError(job.error || job.message || 'Lỗi không xác định.');
         } else if (job.status === 'cancelled') {
@@ -2805,6 +2815,45 @@
       });
     }
 
+    // Rendered Song History Events
+    if (dom.historySearchInput) {
+      dom.historySearchInput.addEventListener('input', renderSongHistoryList);
+    }
+    if (dom.historyRefreshBtn) {
+      dom.historyRefreshBtn.addEventListener('click', () => loadSongHistory(true));
+    }
+    if (dom.historyClearBtn) {
+      dom.historyClearBtn.addEventListener('click', async () => {
+        if (!window.confirm('Xóa toàn bộ lịch sử bài hát đã làm?')) return;
+        try {
+          await fetch('/api/history', { method: 'DELETE' });
+          state.songHistory = [];
+          renderSongHistoryList();
+          renderTracksTable();
+          showToast('Đã xóa lịch sử bài hát.');
+        } catch {
+          showToast('Không xóa được lịch sử.', true);
+        }
+      });
+    }
+    if (dom.historyList) {
+      dom.historyList.addEventListener('click', async (e) => {
+        const delBtn = e.target.closest('[data-del-history]');
+        if (!delBtn) return;
+        const id = delBtn.dataset.delHistory;
+        try {
+          const res = await fetch(`/api/history/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          if (res.ok) {
+            state.songHistory = state.songHistory.filter((it) => it.id !== id);
+            renderSongHistoryList();
+            renderTracksTable();
+          }
+        } catch {
+          // ignore
+        }
+      });
+    }
+
     window.addEventListener('message', (ev) => {
       const msg = ev.data;
       if (!msg || msg.type !== 'tiktok_auth_done') return;
@@ -2952,6 +3001,7 @@
             dom.tiktokStartUploadBtn.disabled = false;
             dom.tiktokUploadSuccess.textContent = st.message;
             dom.tiktokUploadSuccess.classList.remove('hidden');
+            loadSongHistory();
             showToast('Đã gửi video vào Hộp thư đến TikTok!');
           } else if (st.status === 'failed') {
             clearInterval(tiktokUploadPollTimer);
@@ -3208,6 +3258,80 @@
     const activeTags = generatedHashtags.filter((t) => t.active).map((t) => t.tag);
     if (dom.hashtagRawOut) dom.hashtagRawOut.value = activeTags.join(' ');
     if (dom.hashtagCountBadge) dom.hashtagCountBadge.textContent = `${activeTags.length} thẻ`;
+  }
+
+  // =========================================================================
+  // Rendered Song History & Duplicate Checker
+  // =========================================================================
+  function normalizeTitleKey(raw) {
+    return String(raw || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function findDuplicateInHistory(title) {
+    const key = normalizeTitleKey(title);
+    if (!key || !Array.isArray(state.songHistory) || !state.songHistory.length) return null;
+    return state.songHistory.find((it) => (it.normalizedTitle || normalizeTitleKey(it.title)) === key) || null;
+  }
+
+  async function loadSongHistory(showNotice = false) {
+    try {
+      const res = await fetch('/api/history');
+      if (!res.ok) return;
+      const data = await res.json();
+      state.songHistory = Array.isArray(data.items) ? data.items : [];
+      renderSongHistoryList();
+      renderTracksTable();
+      if (showNotice) showToast(`Đã tải ${state.songHistory.length} bài trong lịch sử.`);
+    } catch {
+      // ignore
+    }
+  }
+
+  function renderSongHistoryList() {
+    if (!dom.historyList) return;
+    const total = state.songHistory.length;
+    if (dom.historyCountBadge) dom.historyCountBadge.textContent = `${total} bài`;
+
+    const q = normalizeTitleKey(dom.historySearchInput ? dom.historySearchInput.value : '');
+    const filtered = q
+      ? state.songHistory.filter((it) =>
+          (it.normalizedTitle || normalizeTitleKey(it.title)).includes(q)
+        )
+      : state.songHistory;
+
+    if (!filtered.length) {
+      dom.historyList.innerHTML = `<div class="history-empty">${
+        total
+          ? 'Không tìm thấy bài trùng khớp.'
+          : 'Chưa có bài nào được xuất. Khi xuất video xong, tên bài &amp; ngày giờ sẽ tự động lưu tại đây.'
+      }</div>`;
+      return;
+    }
+
+    dom.historyList.innerHTML = filtered
+      .map(
+        (it) => `
+      <div class="history-item">
+        <div class="history-item-main">
+          <div class="history-item-title" title="${escapeHtml(it.title)}">${escapeHtml(it.title)}</div>
+          <div class="history-item-meta">
+            <span>${escapeHtml(it.date || '')} ${escapeHtml(it.time || '')}</span>
+            <span>·</span>
+            <span>${escapeHtml(it.format || '')} ${escapeHtml(it.resolution || '')}</span>
+            ${it.status === 'Đã gửi TikTok Inbox' ? '<span class="history-status-tag">· TikTok Inbox</span>' : ''}
+          </div>
+        </div>
+        <button type="button" class="op-btn" data-del-history="${escapeHtml(it.id)}" title="Xóa dòng này">×</button>
+      </div>`
+      )
+      .join('');
   }
 
   init();

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from .presets import OUTPUTS_DIR, STORAGE_DIR
+from .song_history import mark_output_sent_to_tiktok
 
 
 TIKTOK_AUTH_URL = "https://www.tiktok.com/v2/auth/authorize/"
@@ -455,6 +456,10 @@ def run_inbox_upload_job(job: TikTokUploadJob, video_path: Path) -> None:
         job.status = "completed"
         job.percent = 100.0
         job.tiktok_status = final_tk_status
+        try:
+            mark_output_sent_to_tiktok(video_path.name)
+        except Exception:
+            pass
         if final_tk_status in ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE"):
             job.message = "Đã gửi vào Hộp thư đến (Inbox) TikTok! Mở app TikTok trên điện thoại → Hộp thư để đăng."
         else:

@@ -282,13 +282,27 @@ def _render_single_overlay(
             lfont = _load_font(lfont_id, lsize)
             draw_tmp = ImageDraw.Draw(canvas)
             wrapped_lines = _wrap_text(draw_tmp, raw_lyrics, lfont, lmax_w)
-            # Limit visible lines to avoid overflowing screen vertically
-            max_lines = 8 if height > width else 5
-            wrapped_lines = wrapped_lines[:max_lines]
 
+            # Auto-shrink font size slightly only if lyrics block is taller than 88% of frame height,
+            # so NO words or lines are ever cut off.
+            min_lsize = max(14, int(round(16 * scale)))
             line_h = int(lsize * 1.42)
-            total_h = line_h * len(wrapped_lines)
+            total_h = line_h * max(1, len(wrapped_lines))
+            max_block_h = int(height * 0.88)
+            while total_h > max_block_h and lsize > min_lsize:
+                lsize = max(min_lsize, int(lsize * 0.9))
+                lfont = _load_font(lfont_id, lsize)
+                wrapped_lines = _wrap_text(draw_tmp, raw_lyrics, lfont, lmax_w)
+                line_h = int(lsize * 1.42)
+                total_h = line_h * max(1, len(wrapped_lines))
+
             start_y = ly - total_h / 2 + line_h / 2
+            top_margin = max(20, int(height * 0.04))
+            if start_y - line_h / 2 < top_margin:
+                start_y = top_margin + line_h / 2
+            bottom_limit = height - top_margin
+            if start_y + (len(wrapped_lines) - 1) * line_h + line_h / 2 > bottom_limit:
+                start_y = max(top_margin + line_h / 2, bottom_limit - (len(wrapped_lines) - 1) * line_h - line_h / 2)
 
             anchor_map = {"left": "lm", "center": "mm", "right": "rm"}
             anchor = anchor_map.get(lalign, "mm")

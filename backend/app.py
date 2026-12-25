@@ -12,7 +12,7 @@ from typing import Dict, List, Optional
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -28,7 +28,7 @@ from engine.presets import (
     STORAGE_DIR,
     UPLOADS_DIR,
 )
-from engine import tiktok_client
+from engine import song_history, tiktok_client
 from engine.video_builder import (
     RenderJobState,
     check_nvenc_available,
@@ -751,3 +751,39 @@ def tiktok_upload_status(upload_id: str):
     if not job:
         raise HTTPException(status_code=404, detail="Không tìm thấy tiến trình gửi TikTok.")
     return job.to_dict()
+
+
+# =========================================================================
+# Rendered Song History & Excel Export (.xlsx)
+# =========================================================================
+@app.get("/api/history")
+def get_song_history():
+    items = song_history.list_history()
+    return {"items": items, "total": len(items)}
+
+
+@app.delete("/api/history/{entry_id}")
+def delete_song_history_item(entry_id: str):
+    ok = song_history.delete_history_item(entry_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mục lịch sử.")
+    return {"ok": True}
+
+
+@app.delete("/api/history")
+def clear_song_history():
+    song_history.clear_history()
+    return {"ok": True}
+
+
+@app.get("/api/history/export.xlsx")
+def export_song_history_excel():
+    xlsx_bytes = song_history.build_history_xlsx_bytes()
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": 'attachment; filename="Lich_Su_Bai_Hat_Chill_1_Truc.xlsx"',
+            "Cache-Control": "no-store",
+        },
+    )
