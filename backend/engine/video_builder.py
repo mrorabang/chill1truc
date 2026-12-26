@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from .audio_processor import prepare_and_merge_audio
+from .custom_effects import get_custom_color
 from .overlay_renderer import SlideSegment, render_overlay_slides
 from .particle_renderer import render_particle_alpha_loop, render_particle_bg_loop
 from .presets import JOBS_DIR, OUTPUTS_DIR, get_dimensions, get_font_path
@@ -197,6 +198,41 @@ def build_static_effect_filter(effect_id: str, intensity: float) -> str:
             f"colorbalance=rs={round(0.05 * i, 3)}:bs={round(0.04 * i, 3)}"
         )
 
+    if effect_id == "dark_mood_quote":
+        mult = round(max(0.18, 1.0 - 0.62 * i), 3)
+        sat = round(max(0.2, 1.0 - 0.35 * i), 3)
+        con = round(1.0 + 0.14 * i, 3)
+        vig = round(0.45 + 0.55 * i, 3)
+        return (
+            f"lutrgb=r='val*{mult}':g='val*{mult}':b='val*{mult}',"
+            f"eq=saturation={sat}:contrast={con},"
+            f"colorbalance=rs={round(0.04 * i, 3)}:bs={round(-0.02 * i, 3)},"
+            f"vignette=angle={vig}"
+        )
+
+    custom = get_custom_color(effect_id)
+    if custom:
+        p = custom.get("params") or {}
+        parts: List[str] = []
+        blur_v = float(p.get("blur", 0.0)) * i
+        if blur_v > 0.1:
+            parts.append(f"gblur=sigma={round(blur_v, 1)}")
+        dim_v = float(p.get("dim", 0.0)) * i
+        if dim_v > 0.01:
+            mult = round(max(0.08, 1.0 - 0.90 * min(0.95, dim_v)), 3)
+            parts.append(f"lutrgb=r='val*{mult}':g='val*{mult}':b='val*{mult}'")
+        br = round(float(p.get("brightness", 0.0)) * i, 3)
+        con = round(1.0 + (float(p.get("contrast", 1.0)) - 1.0) * i, 3)
+        sat = round(1.0 + (float(p.get("saturation", 1.0)) - 1.0) * i, 3)
+        parts.append(f"eq=brightness={br}:contrast={con}:saturation={sat}")
+        warm = round(float(p.get("warmth", 0.0)) * i, 3)
+        if abs(warm) > 0.005:
+            parts.append(f"colorbalance=rs={warm}:bs={round(-warm, 3)}")
+        vig = round(float(p.get("vignette", 0.0)) * i, 3)
+        if vig > 0.02:
+            parts.append(f"vignette=angle={round(0.15 + 0.85 * vig, 3)}")
+        return ",".join(parts)
+
     return ""
 
 
@@ -212,6 +248,12 @@ def build_grain_filter(effect_id: str, intensity: float) -> str:
         "lofi_grain": max(3, int(round(13 * i))),
     }
     strength = grain_map.get(effect_id, 0)
+    if strength <= 0:
+        custom = get_custom_color(effect_id)
+        if custom:
+            g = int((custom.get("params") or {}).get("grain", 0))
+            if g > 0:
+                strength = max(2, int(round(g * i)))
     if strength <= 0:
         return ""
     return f"noise=alls={strength}:allf=t"
@@ -325,7 +367,8 @@ def _pregrade_static_image(
     if bg_blur > 0.1:
         vf_parts.append(f"gblur=sigma={round(float(bg_blur), 1)}")
     if bg_dim > 0.01:
-        vf_parts.append(f"eq=brightness={round(-0.55 * min(1.0, float(bg_dim)), 3)}")
+        mult = round(max(0.05, 1.0 - 0.92 * min(0.95, float(bg_dim))), 3)
+        vf_parts.append(f"lutrgb=r='val*{mult}':g='val*{mult}':b='val*{mult}'")
     static_fx = build_static_effect_filter(effect_id, effect_intensity)
     if static_fx:
         vf_parts.append(static_fx)
@@ -373,7 +416,8 @@ def _pregrade_loop_clip(
     if bg_blur > 0.1:
         vf_parts.append(f"gblur=sigma={round(float(bg_blur), 1)}")
     if bg_dim > 0.01:
-        vf_parts.append(f"eq=brightness={round(-0.55 * min(1.0, float(bg_dim)), 3)}")
+        mult = round(max(0.05, 1.0 - 0.92 * min(0.95, float(bg_dim))), 3)
+        vf_parts.append(f"lutrgb=r='val*{mult}':g='val*{mult}':b='val*{mult}'")
     static_fx = build_static_effect_filter(effect_id, effect_intensity)
     if static_fx:
         vf_parts.append(static_fx)

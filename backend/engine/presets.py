@@ -58,6 +58,13 @@ FONTS: Dict[str, Dict[str, Any]] = {
         "cssFamily": "ChillBeVietnam",
         "category": "Hiện đại",
     },
+    "typewriter_mono": {
+        "id": "typewriter_mono",
+        "label": "Typewriter Mono",
+        "file": "JetBrainsMono-Regular.ttf",
+        "cssFamily": "ChillTypewriterMono",
+        "category": "Máy đánh chữ",
+    },
 }
 
 
@@ -126,6 +133,11 @@ EFFECTS: Dict[str, Dict[str, Any]] = {
         "id": "faded_matte",
         "label": "Matte Indie",
         "description": "Màu phai nhẹ, nâng vùng tối kiểu film indie",
+    },
+    "dark_mood_quote": {
+        "id": "dark_mood_quote",
+        "label": "Tối Sâu Tâm Trạng",
+        "description": "Nền tối sâu, mờ nhẹ, tông trầm nổi bật chữ lyrics trắng",
     },
 }
 

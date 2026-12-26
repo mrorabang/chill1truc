@@ -312,6 +312,38 @@ def _render_single_overlay(
             elif lalign == "right":
                 draw_x = lx + lmax_w / 2
 
+            # Optional dark backdrop behind lyrics block (soft radial/pill glow or rounded box)
+            bg_opacity = max(0.0, min(1.0, float(lyrics_cfg.get("bgOpacity", 0.0))))
+            bg_style = str(lyrics_cfg.get("bgStyle", "soft") or "soft")
+            if bg_opacity > 0.01 and wrapped_lines:
+                max_line_w = max((_measure_text(draw_tmp, ln, lfont)[0] for ln in wrapped_lines if ln), default=0)
+                pad_x = int(max(24, 36 * scale))
+                pad_y = int(max(16, 26 * scale))
+                block_w = min(width - 20, max_line_w + pad_x * 2)
+                block_h = total_h + pad_y * 2
+                if lalign == "left":
+                    bx0 = draw_x - pad_x
+                elif lalign == "right":
+                    bx0 = draw_x - max_line_w - pad_x
+                else:
+                    bx0 = lx - block_w / 2
+                by0 = start_y - line_h / 2 - pad_y
+                bx1 = bx0 + block_w
+                by1 = by0 + block_h
+
+                bg_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+                bdraw = ImageDraw.Draw(bg_layer)
+                alpha_val = int(round(235 * bg_opacity))
+                radius = int(max(12, 22 * scale))
+                bdraw.rounded_rectangle(
+                    (bx0, by0, bx1, by1),
+                    radius=radius,
+                    fill=(6, 6, 8, alpha_val),
+                )
+                if bg_style == "soft":
+                    bg_layer = bg_layer.filter(ImageFilter.GaussianBlur(radius=max(14, int(34 * scale))))
+                canvas.alpha_composite(bg_layer)
+
             for idx, line in enumerate(wrapped_lines):
                 if not line:
                     continue

@@ -8,6 +8,7 @@ backend/storage/jobs/*
 backend/storage/last_session.json
 backend/storage/tiktok_auth.json
 backend/storage/song_history.json
+backend/storage/custom_effects.json
 .agents/
 *.log
 /*.mp4

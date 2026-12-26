@@ -8,6 +8,8 @@ from typing import Callable, List, Optional, Tuple
 
 from PIL import Image, ImageDraw, ImageFilter
 
+from .custom_effects import get_custom_motion
+
 
 LOOP_SECONDS = 6.0
 
@@ -346,6 +348,62 @@ def _build_particles(effect_id: str, w: int, h: int, intensity: float) -> Tuple[
                 "pulse_phase": rng.uniform(0, math.tau),
                 "sprite": sp_idx,
             })
+
+    else:
+        custom = get_custom_motion(effect_id)
+        if custom:
+            cp = custom.get("params") or {}
+            shape = str(cp.get("shape", "disc"))
+            direction = str(cp.get("direction", "down"))
+            speed = float(cp.get("speed", 1.0))
+            size_mult = float(cp.get("size", 1.0))
+            wind = float(cp.get("wind", 0.0))
+            op = float(cp.get("opacity", 0.8))
+            hex_c = str(cp.get("color", "#FFFFFF")).lstrip("#")
+            if len(hex_c) == 3:
+                hex_c = "".join(c * 2 for c in hex_c)
+            try:
+                rgb = (int(hex_c[0:2], 16), int(hex_c[2:4], 16), int(hex_c[4:6], 16))
+            except Exception:
+                rgb = (255, 255, 255)
+
+            count = int(round(24 + 80 * dens))
+            vy_base = max(1, int(round(speed * (3 if shape == "rain" else 1.3))))
+            vy_cycles = vy_base if direction == "down" else (-vy_base if direction == "up" else 0)
+            vx_cycles = int(round(wind * 2))
+
+            for _ in range(count):
+                alpha = min(255, max(25, int(round(rng.uniform(135, 240) * op * (0.65 + 0.35 * dens)))))
+                if shape == "rain":
+                    length = max(12, int(round(rng.uniform(20, 48) * scale * size_mult)))
+                    thick = max(1, int(round(rng.uniform(1.0, 2.2) * scale * size_mult)))
+                    sp_idx = len(sprites)
+                    sprites.append(_make_rain_streak(length, thick, rgb, alpha))
+                elif shape in ("petal", "leaf", "star", "heart"):
+                    d = max(7, int(round(rng.uniform(10, 22) * scale * size_mult)))
+                    ph = int(d * 1.45) if shape in ("petal", "leaf") else d
+                    sp_idx = len(sprites)
+                    sprites.append(_make_petal_sprite(d, ph, rgb, alpha, rng.uniform(-35, 35), kind=shape))
+                else:
+                    d = max(3, int(round(rng.uniform(5, 16) * scale * size_mult)))
+                    sp_idx = len(sprites)
+                    sprites.append(_make_soft_disc(d, rgb, alpha, blur=max(1.0, d * 0.28)))
+
+                p_spec = {
+                    "x0": rng.uniform(0, w),
+                    "y0": rng.uniform(0, h),
+                    "vx_cycles": vx_cycles,
+                    "vy_cycles": vy_cycles,
+                    "sway_amp": (0.0 if shape == "rain" else rng.uniform(14, 48) * scale),
+                    "sway_freq": rng.choice([1, 2]),
+                    "phase": rng.uniform(0, math.tau),
+                    "sprite": sp_idx,
+                }
+                if direction == "float":
+                    p_spec["sway_y_amp"] = rng.uniform(14, 46) * scale
+                    p_spec["pulse_freq"] = rng.choice([1, 2])
+                    p_spec["pulse_phase"] = rng.uniform(0, math.tau)
+                particles.append(p_spec)
 
     return particles, sprites
 

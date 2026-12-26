@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=10" />
+  <link rel="stylesheet" href="/static/styles.css?v=11" />
 </head>
 <body>
   <div class="studio-shell">
@@ -148,8 +148,12 @@
 
               <div class="slider-row slider-row--sub">
                 <label for="bgDimSlider">Làm tối nền (Dim)</label>
-                <input id="bgDimSlider" type="range" min="0" max="80" step="1" value="0" />
+                <input id="bgDimSlider" type="range" min="0" max="95" step="1" value="0" />
                 <span id="bgDimVal" class="mono-val">0%</span>
+              </div>
+
+              <div class="custom-fx-bar">
+                <button type="button" id="openCreateColorFxBtn" class="btn-ghost btn-sm btn-full">+ Tạo hiệu ứng màu mới</button>
               </div>
             </div>
 
@@ -163,6 +167,10 @@
                 <label for="motionIntensity">Mật độ hạt động</label>
                 <input id="motionIntensity" type="range" min="10" max="100" value="60" />
                 <span id="motionIntensityVal" class="mono-val">60%</span>
+              </div>
+
+              <div class="custom-fx-bar">
+                <button type="button" id="openCreateMotionFxBtn" class="btn-ghost btn-sm btn-full">+ Tạo hiệu ứng động mới</button>
               </div>
             </div>
           </div>
@@ -197,6 +205,25 @@
               rows="4"
               placeholder="Dán lời bài hát vào đây...&#10;Hỗ trợ cả lời thường hoặc mốc thời gian dạng [00:12] Dòng lời đầu tiên"
             ></textarea>
+            <div class="lyrics-style-bar">
+              <div class="mini-tabs" role="group" aria-label="Căn lề lời bài hát">
+                <button type="button" class="mini-tab" data-lyrics-align="left">Trái</button>
+                <button type="button" class="mini-tab is-active" data-lyrics-align="center">Giữa</button>
+                <button type="button" class="mini-tab" data-lyrics-align="right">Phải</button>
+              </div>
+              <select id="lyricsBgStyleSelect" class="compact-select lyrics-bg-select" title="Kiểu nền sau chữ Lyrics">
+                <option value="soft">Quầng tối mềm</option>
+                <option value="box">Khung mờ bo góc</option>
+              </select>
+            </div>
+            <div class="slider-row slider-row--sub">
+              <label for="lyricsBgSlider">Nền tối sau chữ</label>
+              <input id="lyricsBgSlider" type="range" min="0" max="100" step="1" value="0" />
+              <span id="lyricsBgVal" class="mono-val">0%</span>
+            </div>
+            <div class="lyrics-preset-row">
+              <button type="button" id="applyDarkMoodLyricsBtn" class="btn-ghost btn-sm btn-full">Áp dụng Mood Tối + Chữ Typewriter (mẫu)</button>
+            </div>
             <p class="inline-tip">Kéo thả trực tiếp khối lời bài hát ngay trên khung xem thử bên phải.</p>
           </div>
         </section>
@@ -773,9 +800,138 @@
     </div>
   </div>
 
+  <!-- Custom Effect Creator Modal -->
+  <div id="customEffectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="customFxModalTitle">
+    <div class="modal-panel modal-panel--customfx">
+      <div class="modal-head">
+        <h3 id="customFxModalTitle">Tạo hiệu ứng mới của riêng bạn</h3>
+        <button type="button" id="closeCustomFxModalBtn" class="icon-btn" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body customfx-body">
+        <div class="fx-nav-tabs fx-nav-tabs--full" role="tablist">
+          <button type="button" class="fx-nav-tab is-active" data-customfx-kind="color">Hiệu ứng tĩnh (Màu)</button>
+          <button type="button" class="fx-nav-tab" data-customfx-kind="motion">Hiệu ứng động (Hạt bay)</button>
+        </div>
+
+        <div class="customfx-meta-grid">
+          <div class="tiktok-field">
+            <label for="customFxName">Tên hiệu ứng *</label>
+            <input id="customFxName" type="text" class="text-input" placeholder="VD: Hoa Hồng Đêm, Tuyết Hồng..." maxlength="40" />
+          </div>
+          <div class="tiktok-field">
+            <label for="customFxDesc">Mô tả ngắn</label>
+            <input id="customFxDesc" type="text" class="text-input" placeholder="VD: Nền tối sâu hợp nhạc buồn" maxlength="90" />
+          </div>
+        </div>
+
+        <!-- Static Color Effect Builder -->
+        <div id="customFxColorPane" class="customfx-pane">
+          <div class="slider-row">
+            <label for="cfxDim">Phủ tối sâu (Dim)</label>
+            <input id="cfxDim" type="range" min="0" max="90" step="1" value="35" />
+            <span id="cfxDimVal" class="mono-val">35%</span>
+          </div>
+          <div class="slider-row">
+            <label for="cfxBrightness">Độ sáng</label>
+            <input id="cfxBrightness" type="range" min="-40" max="40" step="1" value="0" />
+            <span id="cfxBrightnessVal" class="mono-val">0</span>
+          </div>
+          <div class="slider-row">
+            <label for="cfxContrast">Tương phản</label>
+            <input id="cfxContrast" type="range" min="60" max="160" step="1" value="110" />
+            <span id="cfxContrastVal" class="mono-val">1.10</span>
+          </div>
+          <div class="slider-row">
+            <label for="cfxSaturation">Độ rực màu</label>
+            <input id="cfxSaturation" type="range" min="0" max="180" step="1" value="75" />
+            <span id="cfxSaturationVal" class="mono-val">0.75</span>
+          </div>
+          <div class="slider-row">
+            <label for="cfxWarmth">Tông lạnh ↔ ấm</label>
+            <input id="cfxWarmth" type="range" min="-25" max="25" step="1" value="5" />
+            <span id="cfxWarmthVal" class="mono-val">+5</span>
+          </div>
+          <div class="slider-row">
+            <label for="cfxVignette">Tối viền 4 góc</label>
+            <input id="cfxVignette" type="range" min="0" max="100" step="1" value="55" />
+            <span id="cfxVignetteVal" class="mono-val">55%</span>
+          </div>
+          <div class="slider-row">
+            <label for="cfxBlur">Làm mờ (Blur)</label>
+            <input id="cfxBlur" type="range" min="0" max="16" step="0.5" value="1" />
+            <span id="cfxBlurVal" class="mono-val">1</span>
+          </div>
+          <div class="slider-row">
+            <label for="cfxGrain">Hạt nhiễu phim</label>
+            <input id="cfxGrain" type="range" min="0" max="22" step="1" value="0" />
+            <span id="cfxGrainVal" class="mono-val">0</span>
+          </div>
+        </div>
+
+        <!-- Animated Motion Effect Builder -->
+        <div id="customFxMotionPane" class="customfx-pane hidden">
+          <div class="customfx-meta-grid">
+            <div class="tiktok-field">
+              <label for="cfxShape">Hình dáng hạt</label>
+              <select id="cfxShape" class="compact-select">
+                <option value="disc">Chấm sáng / Tuyết</option>
+                <option value="rain">Giọt mưa nghiêng</option>
+                <option value="petal">Cánh hoa</option>
+                <option value="leaf">Chiếc lá</option>
+                <option value="star">Ngôi sao 4 cánh</option>
+                <option value="heart">Trái tim</option>
+              </select>
+            </div>
+            <div class="tiktok-field">
+              <label for="cfxDirection">Chiều chuyển động</label>
+              <select id="cfxDirection" class="compact-select">
+                <option value="down">Rơi xuống</option>
+                <option value="up">Bay lên</option>
+                <option value="float">Lơ lửng nhấp nháy</option>
+              </select>
+            </div>
+          </div>
+          <div class="slider-row">
+            <label for="cfxColor">Màu hạt</label>
+            <input id="cfxColor" type="color" class="color-swatch" value="#FF85B8" />
+            <span id="cfxColorVal" class="mono-val">#FF85B8</span>
+          </div>
+          <div class="slider-row">
+            <label for="cfxSpeed">Tốc độ bay</label>
+            <input id="cfxSpeed" type="range" min="30" max="220" step="10" value="100" />
+            <span id="cfxSpeedVal" class="mono-val">1.0x</span>
+          </div>
+          <div class="slider-row">
+            <label for="cfxSize">Kích thước hạt</label>
+            <input id="cfxSize" type="range" min="50" max="200" step="10" value="100" />
+            <span id="cfxSizeVal" class="mono-val">1.0x</span>
+          </div>
+          <div class="slider-row">
+            <label for="cfxWind">Hướng gió (Trái ↔ Phải)</label>
+            <input id="cfxWind" type="range" min="-100" max="100" step="10" value="20" />
+            <span id="cfxWindVal" class="mono-val">+0.2</span>
+          </div>
+          <div class="slider-row">
+            <label for="cfxOpacity">Độ rõ hạt</label>
+            <input id="cfxOpacity" type="range" min="20" max="100" step="5" value="85" />
+            <span id="cfxOpacityVal" class="mono-val">85%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-foot modal-foot--split">
+        <button type="button" id="cancelCustomFxBtn" class="btn-ghost">Hủy</button>
+        <button type="button" id="saveCustomFxBtn" class="btn-primary">Lưu hiệu ứng mới</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=10"></script>
+  <script src="/static/app.js?v=11"></script>
 </body>
 </html>

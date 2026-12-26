@@ -28,7 +28,7 @@ from engine.presets import (
     STORAGE_DIR,
     UPLOADS_DIR,
 )
-from engine import song_history, tiktok_client
+from engine import custom_effects, song_history, tiktok_client
 from engine.video_builder import (
     RenderJobState,
     check_nvenc_available,
@@ -70,6 +70,8 @@ class ElementStyle(BaseModel):
     shadow: bool = True
     align: str = "center"
     maxWidth: float = 0.78
+    bgOpacity: float = 0.0
+    bgStyle: str = "soft"
     highlightActive: bool = False
     globalText: str = ""
     text: str = ""
@@ -115,7 +117,7 @@ class RenderRequest(BaseModel):
     motionEffect: str = "none"
     motionIntensity: float = Field(default=0.6, ge=0.0, le=1.0)
     backgroundBlur: float = Field(default=0.0, ge=0.0, le=30.0)
-    backgroundDim: float = Field(default=0.0, ge=0.0, le=0.9)
+    backgroundDim: float = Field(default=0.0, ge=0.0, le=0.95)
     audioEffect: str = "none"
     videoFadeSeconds: float = Field(default=0.0, ge=0.0, le=8.0)
     crossfadeSeconds: float = Field(default=0.0, ge=0.0, le=8.0)
@@ -149,10 +151,11 @@ def serve_index():
 
 @app.get("/api/config")
 def get_config():
+    custom = custom_effects.list_custom_effects()
     return {
         "fonts": list(FONTS.values()),
-        "effects": list(EFFECTS.values()),
-        "motionEffects": list(MOTION_EFFECTS.values()),
+        "effects": list(EFFECTS.values()) + custom["colorEffects"],
+        "motionEffects": list(MOTION_EFFECTS.values()) + custom["motionEffects"],
         "audioEffects": list(AUDIO_EFFECTS.values()),
         "nvenc": check_nvenc_available(),
         "encoderLabel": get_encoder_label(),
@@ -787,3 +790,35 @@ def export_song_history_excel():
             "Cache-Control": "no-store",
         },
     )
+
+
+# =========================================================================
+# Custom User-Created Effects (Static Color & Animated Motion)
+# =========================================================================
+class CreateCustomEffectRequest(BaseModel):
+    kind: str  # "color" | "motion"
+    label: str
+    description: str = ""
+    params: Dict = Field(default_factory=dict)
+
+
+@app.get("/api/custom-effects")
+def get_custom_effects():
+    return custom_effects.list_custom_effects()
+
+
+@app.post("/api/custom-effects")
+def add_custom_effect(req: CreateCustomEffectRequest):
+    try:
+        item = custom_effects.create_custom_effect(req.kind, req.label, req.description, req.params)
+        return item
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.delete("/api/custom-effects/{effect_id}")
+def remove_custom_effect(effect_id: str):
+    ok = custom_effects.delete_custom_effect(effect_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hiệu ứng tùy chỉnh.")
+    return {"ok": True}

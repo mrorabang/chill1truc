@@ -7,14 +7,14 @@
   const DEFAULT_LAYOUT = {
     youtube_16_9: {
       title: { enabled: true, x: 0.5, y: 0.43, font: 'dancing_script', fontSize: 96, color: '#FFFFFF', opacity: 1.0, shadow: true, align: 'center' },
-      lyrics: { enabled: false, x: 0.5, y: 0.62, font: 'lora_italic', fontSize: 34, color: '#F5EEDB', opacity: 0.92, shadow: true, align: 'center', maxWidth: 0.78, globalText: '' },
+      lyrics: { enabled: false, x: 0.5, y: 0.62, font: 'lora_italic', fontSize: 34, color: '#F5EEDB', opacity: 0.92, shadow: true, align: 'center', maxWidth: 0.78, bgOpacity: 0, bgStyle: 'soft', globalText: '' },
       tracklist: { enabled: true, x: 0.5, y: 0.87, font: 'playfair_italic', fontSize: 26, color: '#FFFFFF', opacity: 0.92, shadow: true, highlightActive: false },
       channelName: { enabled: false, x: 0.12, y: 0.09, font: 'be_vietnam', fontSize: 28, color: '#FFFFFF', opacity: 0.88, shadow: true, text: '@chill1truc' },
       logo: { enabled: false, fileName: null, originalName: null, url: null, x: 0.90, y: 0.11, size: 120, opacity: 0.9, shadow: false },
     },
     tiktok_9_16: {
       title: { enabled: true, x: 0.5, y: 0.36, font: 'dancing_script', fontSize: 88, color: '#FFFFFF', opacity: 1.0, shadow: true, align: 'center' },
-      lyrics: { enabled: false, x: 0.5, y: 0.54, font: 'lora_italic', fontSize: 36, color: '#F5EEDB', opacity: 0.94, shadow: true, align: 'center', maxWidth: 0.82, globalText: '' },
+      lyrics: { enabled: false, x: 0.5, y: 0.54, font: 'lora_italic', fontSize: 36, color: '#F5EEDB', opacity: 0.94, shadow: true, align: 'center', maxWidth: 0.82, bgOpacity: 0, bgStyle: 'soft', globalText: '' },
       tracklist: { enabled: true, x: 0.5, y: 0.80, font: 'playfair_italic', fontSize: 28, color: '#FFFFFF', opacity: 0.92, shadow: true, highlightActive: false },
       channelName: { enabled: false, x: 0.24, y: 0.09, font: 'be_vietnam', fontSize: 30, color: '#FFFFFF', opacity: 0.88, shadow: true, text: '@chill1truc' },
       logo: { enabled: false, fileName: null, originalName: null, url: null, x: 0.82, y: 0.09, size: 110, opacity: 0.9, shadow: false },
@@ -111,6 +111,48 @@
     lyricsToggle: $('#lyricsToggle'),
     lyricsControls: $('#lyricsControls'),
     lyricsTextarea: $('#lyricsTextarea'),
+    lyricsBgStyleSelect: $('#lyricsBgStyleSelect'),
+    lyricsBgSlider: $('#lyricsBgSlider'),
+    lyricsBgVal: $('#lyricsBgVal'),
+    applyDarkMoodLyricsBtn: $('#applyDarkMoodLyricsBtn'),
+    openCreateColorFxBtn: $('#openCreateColorFxBtn'),
+    openCreateMotionFxBtn: $('#openCreateMotionFxBtn'),
+    customEffectModal: $('#customEffectModal'),
+    closeCustomFxModalBtn: $('#closeCustomFxModalBtn'),
+    cancelCustomFxBtn: $('#cancelCustomFxBtn'),
+    saveCustomFxBtn: $('#saveCustomFxBtn'),
+    customFxName: $('#customFxName'),
+    customFxDesc: $('#customFxDesc'),
+    customFxColorPane: $('#customFxColorPane'),
+    customFxMotionPane: $('#customFxMotionPane'),
+    cfxDim: $('#cfxDim'),
+    cfxDimVal: $('#cfxDimVal'),
+    cfxBrightness: $('#cfxBrightness'),
+    cfxBrightnessVal: $('#cfxBrightnessVal'),
+    cfxContrast: $('#cfxContrast'),
+    cfxContrastVal: $('#cfxContrastVal'),
+    cfxSaturation: $('#cfxSaturation'),
+    cfxSaturationVal: $('#cfxSaturationVal'),
+    cfxWarmth: $('#cfxWarmth'),
+    cfxWarmthVal: $('#cfxWarmthVal'),
+    cfxVignette: $('#cfxVignette'),
+    cfxVignetteVal: $('#cfxVignetteVal'),
+    cfxBlur: $('#cfxBlur'),
+    cfxBlurVal: $('#cfxBlurVal'),
+    cfxGrain: $('#cfxGrain'),
+    cfxGrainVal: $('#cfxGrainVal'),
+    cfxShape: $('#cfxShape'),
+    cfxDirection: $('#cfxDirection'),
+    cfxColor: $('#cfxColor'),
+    cfxColorVal: $('#cfxColorVal'),
+    cfxSpeed: $('#cfxSpeed'),
+    cfxSpeedVal: $('#cfxSpeedVal'),
+    cfxSize: $('#cfxSize'),
+    cfxSizeVal: $('#cfxSizeVal'),
+    cfxWind: $('#cfxWind'),
+    cfxWindVal: $('#cfxWindVal'),
+    cfxOpacity: $('#cfxOpacity'),
+    cfxOpacityVal: $('#cfxOpacityVal'),
     playlistSummary: $('#playlistSummary'),
     bulkAudioInput: $('#bulkAudioInput'),
     ytUrlInput: $('#ytUrlInput'),
@@ -395,8 +437,9 @@
       .map(
         (fx) => `
       <button type="button" class="effect-option ${state.effect === fx.id ? 'is-selected' : ''}" data-effect="${fx.id}">
-        <strong>${fx.label}</strong>
-        <span>${fx.description}</span>
+        ${fx.isCustom ? `<span class="custom-fx-del" data-del-custom-fx="${fx.id}" title="Xóa hiệu ứng tự tạo">×</span>` : ''}
+        <strong>${escapeHtml(fx.label)}</strong>
+        <span>${escapeHtml(fx.description || '')}</span>
       </button>`
       )
       .join('');
@@ -408,8 +451,9 @@
       .map(
         (fx) => `
       <button type="button" class="effect-option ${state.motionEffect === fx.id ? 'is-selected' : ''}" data-motion-effect="${fx.id}">
-        <strong>${fx.label}</strong>
-        <span>${fx.description}</span>
+        ${fx.isCustom ? `<span class="custom-fx-del" data-del-custom-fx="${fx.id}" title="Xóa hiệu ứng tự tạo">×</span>` : ''}
+        <strong>${escapeHtml(fx.label)}</strong>
+        <span>${escapeHtml(fx.description || '')}</span>
       </button>`
       )
       .join('');
@@ -443,6 +487,30 @@
       rose_petals: Math.round(18 + 48 * dens),
       heart_bokeh: Math.round(14 + 38 * dens),
     };
+    const customMotion = state.motionEffects.find((m) => m.id === eff && m.isCustom);
+    if (customMotion && customMotion.params) {
+      const cp = customMotion.params;
+      const nCustom = Math.round(24 + 78 * dens);
+      for (let i = 0; i < nCustom; i++) {
+        motionParticles.push({
+          x: Math.random(),
+          y: Math.random(),
+          size: (0.55 + Math.random() * 0.85) * (Number(cp.size) || 1),
+          phase: Math.random() * Math.PI * 2,
+          speed: (0.65 + Math.random() * 0.7) * (Number(cp.speed) || 1),
+          sway: 0.015 + Math.random() * 0.035,
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 2.0,
+          alpha: (0.5 + Math.random() * 0.5) * (Number(cp.opacity) || 0.85),
+          color: cp.color || '#FFFFFF',
+          customShape: cp.shape || 'disc',
+          customDir: cp.direction || 'down',
+          customWind: Number(cp.wind) || 0,
+        });
+      }
+      return;
+    }
+
     const n = countMap[eff] || 50;
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -622,6 +690,67 @@
               ctx.shadowColor = p.color;
               ctx.shadowBlur = r * 1.1;
               drawHeart(ctx, px * cw, p.y * ch, r);
+            } else if (p.customShape) {
+              const dir = p.customDir || 'down';
+              if (dir === 'down') {
+                p.y = (p.y + dt * (p.customShape === 'rain' ? 0.6 : 0.12) * p.speed) % 1;
+              } else if (dir === 'up') {
+                p.y = (p.y - dt * 0.12 * p.speed + 1) % 1;
+              }
+              p.x = ((p.x + dt * 0.08 * p.customWind * p.speed) % 1 + 1) % 1;
+              const px =
+                p.customShape === 'rain'
+                  ? p.x
+                  : ((p.x + Math.sin(t * 1.1 + p.phase) * p.sway) % 1 + 1) % 1;
+              const py =
+                dir === 'float'
+                  ? ((p.y + Math.cos(t * 0.75 + p.phase) * p.sway * 1.4) % 1 + 1) % 1
+                  : p.y;
+              const pulse = dir === 'float' ? 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.0 + p.phase)) : 1;
+              ctx.globalAlpha = p.alpha * pulse * densAlpha;
+              ctx.fillStyle = p.color;
+              ctx.strokeStyle = p.color;
+              if (p.customShape === 'rain') {
+                const len = (14 + p.size * 16) * sc;
+                ctx.lineWidth = Math.max(1, p.size * 1.1 * sc);
+                ctx.beginPath();
+                ctx.moveTo(px * cw, py * ch);
+                ctx.lineTo(px * cw + len * 0.25 * (p.customWind || -0.24), py * ch + len);
+                ctx.stroke();
+              } else if (p.customShape === 'heart') {
+                const r = (4.5 + p.size * 6.5) * sc;
+                drawHeart(ctx, px * cw, py * ch, r);
+              } else if (p.customShape === 'star') {
+                const r = (2 + p.size * 3.5) * sc;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = r * 2;
+                ctx.beginPath();
+                ctx.moveTo(px * cw, py * ch - r * 1.5);
+                ctx.lineTo(px * cw + r * 0.35, py * ch - r * 0.35);
+                ctx.lineTo(px * cw + r * 1.5, py * ch);
+                ctx.lineTo(px * cw + r * 0.35, py * ch + r * 0.35);
+                ctx.lineTo(px * cw, py * ch + r * 1.5);
+                ctx.lineTo(px * cw - r * 0.35, py * ch + r * 0.35);
+                ctx.lineTo(px * cw - r * 1.5, py * ch);
+                ctx.lineTo(px * cw - r * 0.35, py * ch - r * 0.35);
+                ctx.closePath();
+                ctx.fill();
+              } else if (p.customShape === 'petal' || p.customShape === 'leaf') {
+                p.rot += dt * p.rotSpeed;
+                ctx.translate(px * cw, py * ch);
+                ctx.rotate(p.rot);
+                const rx = (3.2 + p.size * 3.2) * sc;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, rx, rx * 1.55, 0, 0, Math.PI * 2);
+                ctx.fill();
+              } else {
+                const r = (2.2 + p.size * 3.2) * sc;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = r * 1.5;
+                ctx.beginPath();
+                ctx.arc(px * cw, py * ch, r, 0, Math.PI * 2);
+                ctx.fill();
+              }
             }
             ctx.restore();
           }
@@ -812,6 +941,29 @@
     } else if (fx === 'faded_matte') {
       cssFilter = `contrast(${1 - 0.18 * i}) saturate(${1 - 0.22 * i}) brightness(${1 + 0.06 * i})`;
       vigOpacity = 0.25 * i;
+    } else if (fx === 'dark_mood_quote') {
+      const br = Math.max(0.18, 1 - 0.62 * i);
+      cssFilter = `brightness(${br.toFixed(3)}) saturate(${Math.max(0.2, 1 - 0.35 * i).toFixed(3)}) contrast(${(1 + 0.14 * i).toFixed(3)})`;
+      vigOpacity = Math.min(1, 0.55 + 0.45 * i);
+    } else {
+      const customFx = state.effects.find((e) => e.id === fx && e.isCustom);
+      if (customFx && customFx.params) {
+        const p = customFx.params;
+        const parts = [];
+        const blurV = (Number(p.blur) || 0) * i;
+        if (blurV > 0.1) parts.push(`blur(${blurV.toFixed(1)}px)`);
+        const dimV = (Number(p.dim) || 0) * i;
+        const brV = Math.max(0.08, (1 + (Number(p.brightness) || 0) * i) * (1 - 0.9 * Math.min(0.95, dimV)));
+        const conV = 1 + ((Number(p.contrast) || 1) - 1) * i;
+        const satV = 1 + ((Number(p.saturation) || 1) - 1) * i;
+        parts.push(`brightness(${brV.toFixed(3)}) contrast(${conV.toFixed(3)}) saturate(${satV.toFixed(3)})`);
+        const warmV = (Number(p.warmth) || 0) * i;
+        if (warmV > 0.01) parts.push(`sepia(${Math.min(0.6, warmV * 1.8).toFixed(3)})`);
+        else if (warmV < -0.01) parts.push(`hue-rotate(${Math.round(warmV * 90)}deg)`);
+        cssFilter = parts.join(' ');
+        vigOpacity = Math.min(1, (Number(p.vignette) || 0) * i);
+        grainOpacity = Math.min(0.45, ((Number(p.grain) || 0) / 25) * 0.4 * i);
+      }
     }
 
     const extraFilters = [];
@@ -819,7 +971,7 @@
       extraFilters.push(`blur(${state.backgroundBlur.toFixed(1)}px)`);
     }
     if (state.backgroundDim > 0.01) {
-      extraFilters.push(`brightness(${(1 - 0.65 * state.backgroundDim).toFixed(3)})`);
+      extraFilters.push(`brightness(${Math.max(0.05, 1 - 0.92 * state.backgroundDim).toFixed(3)})`);
     }
     const baseFilter = cssFilter === 'none' ? '' : cssFilter;
     const finalFilter = [baseFilter, ...extraFilters].filter(Boolean).join(' ') || 'none';
@@ -946,6 +1098,24 @@
     dom.previewLyricsText.style.textShadow = lyrics.shadow
       ? `0 ${Math.max(1, 3 * scale)}px ${Math.max(4, 12 * scale)}px rgba(0,0,0,0.72)`
       : 'none';
+    const lyrBgOp = Math.max(0, Math.min(1, Number(lyrics.bgOpacity) || 0));
+    const lyrBgStyle = lyrics.bgStyle || 'soft';
+    if (lyrBgOp > 0.01) {
+      const padV = Math.max(6, Math.round(14 * scale));
+      const padH = Math.max(10, Math.round(20 * scale));
+      dom.previewLyricsText.style.padding = `${padV}px ${padH}px`;
+      if (lyrBgStyle === 'box') {
+        dom.previewLyricsText.style.background = `rgba(6, 6, 8, ${(0.85 * lyrBgOp).toFixed(3)})`;
+        dom.previewLyricsText.style.boxShadow = 'none';
+      } else {
+        dom.previewLyricsText.style.background = `rgba(6, 6, 8, ${(0.55 * lyrBgOp).toFixed(3)})`;
+        dom.previewLyricsText.style.boxShadow = `0 0 ${Math.max(18, Math.round(38 * scale))}px ${Math.max(10, Math.round(22 * scale))}px rgba(6, 6, 8, ${(0.72 * lyrBgOp).toFixed(3)})`;
+      }
+    } else {
+      dom.previewLyricsText.style.padding = '0';
+      dom.previewLyricsText.style.background = 'transparent';
+      dom.previewLyricsText.style.boxShadow = 'none';
+    }
 
     // Tracklist
     dom.previewTracklistRows.style.fontFamily = getFontCss(tracklist.font);
@@ -1431,6 +1601,17 @@
       dom.normalizeAudioToggle.checked = state.normalizeAudio;
       dom.tracklistToggle.checked = Boolean(state.layers.tracklist.enabled);
       dom.lyricsToggle.checked = Boolean(state.layers.lyrics.enabled);
+      if (dom.lyricsBgSlider) {
+        const bgPct = Math.round((Number(state.layers.lyrics.bgOpacity) || 0) * 100);
+        dom.lyricsBgSlider.value = String(bgPct);
+        if (dom.lyricsBgVal) dom.lyricsBgVal.textContent = `${bgPct}%`;
+      }
+      if (dom.lyricsBgStyleSelect) {
+        dom.lyricsBgStyleSelect.value = state.layers.lyrics.bgStyle || 'soft';
+      }
+      $$('[data-lyrics-align]').forEach((b) =>
+        b.classList.toggle('is-active', b.dataset.lyricsAlign === (state.layers.lyrics.align || 'center'))
+      );
       if (dom.hashtagMoodSelect) dom.hashtagMoodSelect.value = state.hashtagMood;
       if (dom.hashtagDensitySelect) dom.hashtagDensitySelect.value = state.hashtagDensity;
       if (dom.hashtagContextInput) dom.hashtagContextInput.value = state.hashtagContext;
@@ -1824,12 +2005,39 @@
     });
 
     // Effects
-    dom.effectGrid.addEventListener('click', (e) => {
+    async function deleteCustomEffectById(fxId) {
+      if (!fxId || !window.confirm('Xóa hiệu ứng tự tạo này?')) return;
+      try {
+        const res = await fetch(`/api/custom-effects/${encodeURIComponent(fxId)}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Không xóa được hiệu ứng.');
+        state.effects = state.effects.filter((x) => x.id !== fxId);
+        state.motionEffects = state.motionEffects.filter((x) => x.id !== fxId);
+        if (state.effect === fxId) state.effect = 'none';
+        if (state.motionEffect === fxId) state.motionEffect = 'none';
+        renderEffectGrid();
+        renderMotionEffectGrid();
+        updatePreviewEffect();
+        rebuildMotionParticles();
+        scheduleSaveSession();
+        showToast('Đã xóa hiệu ứng tùy chỉnh.');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    dom.effectGrid.addEventListener('click', async (e) => {
+      const delBtn = e.target.closest('[data-del-custom-fx]');
+      if (delBtn) {
+        e.stopPropagation();
+        await deleteCustomEffectById(delBtn.dataset.delCustomFx);
+        return;
+      }
       const btn = e.target.closest('.effect-option');
       if (!btn) return;
       state.effect = btn.dataset.effect;
       renderEffectGrid();
       updatePreviewEffect();
+      scheduleSaveSession();
     });
 
     dom.effectIntensity.addEventListener('input', (e) => {
@@ -1840,7 +2048,13 @@
     });
 
     if (dom.motionEffectGrid) {
-      dom.motionEffectGrid.addEventListener('click', (e) => {
+      dom.motionEffectGrid.addEventListener('click', async (e) => {
+        const delBtn = e.target.closest('[data-del-custom-fx]');
+        if (delBtn) {
+          e.stopPropagation();
+          await deleteCustomEffectById(delBtn.dataset.delCustomFx);
+          return;
+        }
         const btn = e.target.closest('[data-motion-effect]');
         if (!btn) return;
         state.motionEffect = btn.dataset.motionEffect;
@@ -2811,6 +3025,181 @@
           showToast('Đã sao chép Caption + Hashtag TikTok!');
         } catch {
           showToast('Không sao chép tự động được.', true);
+        }
+      });
+    }
+
+    // Lyrics Alignment, Backdrop & 1-Click Dark Mood Quote Preset
+    $$('[data-lyrics-align]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.layers.lyrics.align = btn.dataset.lyricsAlign || 'center';
+        $$('[data-lyrics-align]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        updatePreviewTypography();
+        scheduleSaveSession();
+      });
+    });
+
+    if (dom.lyricsBgSlider) {
+      dom.lyricsBgSlider.addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        state.layers.lyrics.bgOpacity = v / 100;
+        if (dom.lyricsBgVal) dom.lyricsBgVal.textContent = `${v}%`;
+        updatePreviewTypography();
+        scheduleSaveSession();
+      });
+    }
+
+    if (dom.lyricsBgStyleSelect) {
+      dom.lyricsBgStyleSelect.addEventListener('change', (e) => {
+        state.layers.lyrics.bgStyle = e.target.value;
+        updatePreviewTypography();
+        scheduleSaveSession();
+      });
+    }
+
+    if (dom.applyDarkMoodLyricsBtn) {
+      dom.applyDarkMoodLyricsBtn.addEventListener('click', () => {
+        state.effect = 'dark_mood_quote';
+        state.effectIntensity = 0.7;
+        state.backgroundBlur = 2.0;
+        state.backgroundDim = 0.45;
+        state.layers.lyrics.enabled = true;
+        state.layers.lyrics.font = 'typewriter_mono';
+        state.layers.lyrics.fontSize = 26;
+        state.layers.lyrics.color = '#F5F5F5';
+        state.layers.lyrics.align = 'left';
+        state.layers.lyrics.bgOpacity = 0.35;
+        state.layers.lyrics.bgStyle = 'soft';
+
+        dom.effectIntensity.value = '70';
+        dom.effectIntensityVal.textContent = '70%';
+        dom.bgBlurSlider.value = '2';
+        dom.bgBlurVal.textContent = '2';
+        dom.bgDimSlider.value = '45';
+        dom.bgDimVal.textContent = '45%';
+        dom.lyricsToggle.checked = true;
+        if (dom.lyricsBgSlider) dom.lyricsBgSlider.value = '35';
+        if (dom.lyricsBgVal) dom.lyricsBgVal.textContent = '35%';
+        if (dom.lyricsBgStyleSelect) dom.lyricsBgStyleSelect.value = 'soft';
+        $$('[data-lyrics-align]').forEach((b) => b.classList.toggle('is-active', b.dataset.lyricsAlign === 'left'));
+
+        renderEffectGrid();
+        selectLayer('lyrics');
+        updatePreviewAll();
+        showToast('Đã áp dụng Mood Tối + Chữ Typewriter giống ảnh mẫu!');
+      });
+    }
+
+    // Custom Effect Creator Modal
+    let customFxKind = 'color';
+    const setCustomFxKind = (kind) => {
+      customFxKind = kind;
+      $$('[data-customfx-kind]').forEach((b) => b.classList.toggle('is-active', b.dataset.customfxKind === kind));
+      if (dom.customFxColorPane) dom.customFxColorPane.classList.toggle('hidden', kind !== 'color');
+      if (dom.customFxMotionPane) dom.customFxMotionPane.classList.toggle('hidden', kind !== 'motion');
+    };
+    const openCustomFxModal = (kind) => {
+      setCustomFxKind(kind);
+      if (dom.customFxName) dom.customFxName.value = '';
+      if (dom.customFxDesc) dom.customFxDesc.value = '';
+      if (dom.customEffectModal) dom.customEffectModal.classList.remove('hidden');
+      if (dom.customFxName) dom.customFxName.focus();
+    };
+    const closeCustomFxModal = () => {
+      if (dom.customEffectModal) dom.customEffectModal.classList.add('hidden');
+    };
+
+    if (dom.openCreateColorFxBtn) dom.openCreateColorFxBtn.addEventListener('click', () => openCustomFxModal('color'));
+    if (dom.openCreateMotionFxBtn) dom.openCreateMotionFxBtn.addEventListener('click', () => openCustomFxModal('motion'));
+    if (dom.closeCustomFxModalBtn) dom.closeCustomFxModalBtn.addEventListener('click', closeCustomFxModal);
+    if (dom.cancelCustomFxBtn) dom.cancelCustomFxBtn.addEventListener('click', closeCustomFxModal);
+    if (dom.customEffectModal) {
+      dom.customEffectModal.addEventListener('click', (e) => {
+        if (e.target === dom.customEffectModal) closeCustomFxModal();
+      });
+    }
+    $$('[data-customfx-kind]').forEach((b) => {
+      b.addEventListener('click', () => setCustomFxKind(b.dataset.customfxKind));
+    });
+
+    const bindReadout = (input, out, fmt) => {
+      if (!input || !out) return;
+      input.addEventListener('input', () => {
+        out.textContent = fmt(input.value);
+      });
+    };
+    bindReadout(dom.cfxDim, dom.cfxDimVal, (v) => `${v}%`);
+    bindReadout(dom.cfxBrightness, dom.cfxBrightnessVal, (v) => (Number(v) > 0 ? `+${v}` : String(v)));
+    bindReadout(dom.cfxContrast, dom.cfxContrastVal, (v) => (Number(v) / 100).toFixed(2));
+    bindReadout(dom.cfxSaturation, dom.cfxSaturationVal, (v) => (Number(v) / 100).toFixed(2));
+    bindReadout(dom.cfxWarmth, dom.cfxWarmthVal, (v) => (Number(v) > 0 ? `+${v}` : String(v)));
+    bindReadout(dom.cfxVignette, dom.cfxVignetteVal, (v) => `${v}%`);
+    bindReadout(dom.cfxBlur, dom.cfxBlurVal, (v) => String(v));
+    bindReadout(dom.cfxGrain, dom.cfxGrainVal, (v) => String(v));
+    bindReadout(dom.cfxColor, dom.cfxColorVal, (v) => String(v).toUpperCase());
+    bindReadout(dom.cfxSpeed, dom.cfxSpeedVal, (v) => `${(Number(v) / 100).toFixed(1)}x`);
+    bindReadout(dom.cfxSize, dom.cfxSizeVal, (v) => `${(Number(v) / 100).toFixed(1)}x`);
+    bindReadout(dom.cfxWind, dom.cfxWindVal, (v) => {
+      const n = Number(v) / 100;
+      return n > 0 ? `+${n.toFixed(1)}` : n.toFixed(1);
+    });
+    bindReadout(dom.cfxOpacity, dom.cfxOpacityVal, (v) => `${v}%`);
+
+    if (dom.saveCustomFxBtn) {
+      dom.saveCustomFxBtn.addEventListener('click', async () => {
+        const label = dom.customFxName ? dom.customFxName.value.trim() : '';
+        const description = dom.customFxDesc ? dom.customFxDesc.value.trim() : '';
+        if (!label) {
+          showToast('Hãy nhập tên hiệu ứng mới.', true);
+          return;
+        }
+        const params =
+          customFxKind === 'color'
+            ? {
+                dim: Number(dom.cfxDim.value) / 100,
+                brightness: Number(dom.cfxBrightness.value) / 100,
+                contrast: Number(dom.cfxContrast.value) / 100,
+                saturation: Number(dom.cfxSaturation.value) / 100,
+                warmth: Number(dom.cfxWarmth.value) / 100,
+                vignette: Number(dom.cfxVignette.value) / 100,
+                blur: Number(dom.cfxBlur.value),
+                grain: Number(dom.cfxGrain.value),
+              }
+            : {
+                shape: dom.cfxShape.value,
+                direction: dom.cfxDirection.value,
+                color: dom.cfxColor.value,
+                speed: Number(dom.cfxSpeed.value) / 100,
+                size: Number(dom.cfxSize.value) / 100,
+                wind: Number(dom.cfxWind.value) / 100,
+                opacity: Number(dom.cfxOpacity.value) / 100,
+              };
+
+        try {
+          const res = await fetch('/api/custom-effects', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kind: customFxKind, label, description, params }),
+          });
+          const item = await res.json();
+          if (!res.ok) throw new Error(item.detail || 'Không lưu được hiệu ứng mới.');
+
+          if (customFxKind === 'color') {
+            state.effects.push(item);
+            state.effect = item.id;
+            renderEffectGrid();
+            updatePreviewEffect();
+          } else {
+            state.motionEffects.push(item);
+            state.motionEffect = item.id;
+            renderMotionEffectGrid();
+            rebuildMotionParticles();
+          }
+          scheduleSaveSession();
+          closeCustomFxModal();
+          showToast(`Đã tạo hiệu ứng "${item.label}"!`);
+        } catch (err) {
+          showToast(err.message, true);
         }
       });
     }
